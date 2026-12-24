@@ -64,6 +64,7 @@ impl Job {
             min_age_seconds: sweep.min_age_seconds,
             keep_named: sweep.keep_named_items,
             keep_enchanted: sweep.keep_enchanted_items,
+            keep_filled: sweep.keep_filled_containers,
             keep: &self.rules.keep_items,
         };
         let (tally, errors) = (&mut self.tally, &mut self.errors);

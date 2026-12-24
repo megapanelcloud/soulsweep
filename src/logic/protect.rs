@@ -18,12 +18,15 @@ pub struct Item {
     pub pickup_delay: i32,
     pub named: bool,
     pub enchanted: bool,
+    /// A container with something in it.
+    pub filled: bool,
 }
 
 pub struct ItemRules<'a> {
     pub min_age_seconds: u32,
     pub keep_named: bool,
     pub keep_enchanted: bool,
+    pub keep_filled: bool,
     pub keep: &'a [String],
 }
 
@@ -35,6 +38,7 @@ impl Item {
             || i64::from(self.age) < min_age
             || (rules.keep_named && self.named)
             || (rules.keep_enchanted && self.enchanted)
+            || (rules.keep_filled && self.filled)
             || rules.keep.iter().any(|p| pattern::matches(p, &self.id))
     }
 }
@@ -106,6 +110,7 @@ mod tests {
             min_age_seconds: 10,
             keep_named: true,
             keep_enchanted: true,
+            keep_filled: true,
             keep: &keep,
         };
         assert!(!item().stays(&rules));
@@ -139,6 +144,13 @@ mod tests {
             }
             .stays(&rules)
         );
+        assert!(
+            Item {
+                filled: true,
+                ..item()
+            }
+            .stays(&rules)
+        );
         let boxed = Item {
             id: "minecraft:blue_shulker_box".to_owned(),
             ..item()
@@ -147,12 +159,14 @@ mod tests {
         let lax = ItemRules {
             keep_named: false,
             keep_enchanted: false,
+            keep_filled: false,
             ..rules
         };
         assert!(
             !Item {
                 named: true,
                 enchanted: true,
+                filled: true,
                 ..item()
             }
             .stays(&lax)

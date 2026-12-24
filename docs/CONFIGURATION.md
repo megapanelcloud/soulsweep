@@ -18,8 +18,9 @@ names what is wrong.
 | `announce-result` | `true` | Tell the players of a world how much was removed. |
 | `min-age-seconds` | `10` | Younger items are left alone. |
 | `keep-death-drops` | `true` | Leave what a player dropped when they died. |
-| `keep-named-items` | `true` | Leave items with a custom name, an item name or custom data, as the items of other plugins often have. |
+| `keep-named-items` | `true` | Leave items with a custom name, an item name, custom data or plugin data (`BukkitValues`), on the stack or on the dropped entity, as the items of other plugins often have. |
 | `keep-enchanted-items` | `true` | Leave enchanted items and enchanted books. |
+| `keep-filled-containers` | `true` | Leave items with something inside (the `minecraft:container` component). |
 | `keep-items` | see below | Item types that are never removed. |
 | `batch-size` | `200` | Entities looked at per tick and world, 1 to 5000. Used by sweeps and limit checks. |
 
@@ -30,9 +31,9 @@ to match at least one item. A list of your own replaces the default one:
 keep-items = [
     "minecraft:beacon", "minecraft:dragon_egg", "minecraft:elytra",
     "minecraft:enchanted_golden_apple", "minecraft:filled_map", "minecraft:heavy_core",
-    "minecraft:mace", "minecraft:nether_star", "minecraft:netherite_*",
-    "minecraft:totem_of_undying", "minecraft:trident", "minecraft:written_book",
-    "*bundle", "*shulker_box",
+    "minecraft:mace", "minecraft:nether_star", "minecraft:netherite_*", "minecraft:player_head",
+    "minecraft:totem_of_undying", "minecraft:trident", "minecraft:writable_book",
+    "minecraft:written_book", "*bundle", "*shulker_box",
 ]
 ```
 
@@ -44,7 +45,14 @@ Items that never despawn or cannot be picked up are always left alone.
 |---|---|---|
 | `enabled` | `true` | Check the limits on a timer. `/soulsweep limits` works either way. |
 | `interval-seconds` | `30` | Seconds between two checks of a world, 5 or more. |
-| `items-per-chunk` | `200` | Item stacks in one chunk, `0` for no limit. The items `[sweep]` keeps are kept here too. Which of the surplus stacks go is not defined. |
+| `items-per-chunk` | `0` | Item stacks in one chunk, `0` for no limit. |
+
+> [!WARNING]
+> An item limit removes the surplus stacks **without a warning in chat**, at the next check.
+
+The items `[sweep]` keeps are never removed by the limit, but they **count towards it**. A chunk
+with many of them therefore loses more of its other items: with a limit of 10, 8 kept stacks and
+10 ordinary ones, 8 ordinary stacks go. Which of the surplus stacks go is not defined.
 
 ## `[limits.mobs]`
 
@@ -69,7 +77,9 @@ Protected mobs (see the README) count towards the limit but are never removed, s
 more than the limit. These cannot be limited and are reported if listed: `player`, `item`,
 `armor_stand`, `item_frame`, `glow_item_frame`, `painting`, `leash_knot`, `item_display`,
 `block_display`, `text_display`, `interaction`, `marker`, `mannequin`, `trident`,
-`command_block_minecart`, `spawner_minecart`, `wither`, `ender_dragon`, `elder_guardian`, `warden`.
+`command_block_minecart`, `spawner_minecart`, `wither`, `ender_dragon`, `elder_guardian`, `warden`,
+and `snow_golem` and `copper_golem`: players build them, and nothing saved tells whether one was
+built.
 
 ## `[messages]`
 

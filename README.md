@@ -5,7 +5,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 Clear lag for [Soulshale](https://soulshale.org) servers: removes dropped items on a timer with a
-warning in chat and can limit crowded mobs, while named and tamed animals stay safe.
+warning in chat and can limit crowded mobs and items, while named and tamed animals stay safe.
 
 ![Dropped items, a named wolf and a named pig, and two warnings in chat](docs/images/sweep-warning.png)
 
@@ -21,7 +21,8 @@ warning in chat and can limit crowded mobs, while named and tamed animals stay s
 
 - Removes dropped items in every world on a timer and warns the players of that world first.
 - Removes at once with `/soulsweep now`.
-- Keeps item stacks in one chunk under a limit, and the mob types you choose.
+- Can limit the item stacks in one chunk and the mob types you choose; both are off until you
+  set them.
 - Spares what players would miss, without any setup.
 - Its own settings for every world.
 - Works on each world's own thread, a few entities per tick.
@@ -37,19 +38,26 @@ activation range and merging of items.
    server's `plugins/` folder.
 2. Restart the server. The settings appear in `plugins/soulsweep/config.toml`.
 
-Version 0.1.1 needs Soulshale `0.1.0-beta.37` or newer and was tested on `0.1.0-beta.38`, with
-a start and command check on `0.1.0-beta.37` (Minecraft 26.4.1). The released package holds a library for Linux on
-x86_64;
-for other systems, build it from source.
+Version 0.1.2 needs Soulshale `0.1.0-beta.37` or newer and was tested on `0.1.0-beta.38`
+(Minecraft 26.4.1). The released package holds a library for Linux on x86_64; for other systems,
+build it from source.
 
-Updating from 0.1.0: your `config.toml` stays as it is, including its mob limits. Mob limits are
-now off in a new file; to turn yours off, delete the lines under `[limits.mobs]`.
+Updating from an older version: your `config.toml` stays as it is, including its limits and its
+`keep-items` list. To get the defaults of a new file:
+
+- add `"minecraft:writable_book"` and `"minecraft:player_head"` to `keep-items`
+- set `items-per-chunk = 0`
+- delete the lines under `[limits.mobs]`
+
+Named or marked item entities and filled containers are kept right away, without any change.
 
 ## What is never removed
 
 **Mobs** that are any of these:
 
-- named, tamed or owned by a player, foxes that trust one, golems a player built
+- named, tamed or owned by a player, foxes that trust one
+- iron golems a player built, and every snow and copper golem, because nothing saved tells whether
+  a player built one
 - leashed, riding something or ridden, also by a player
 - wearing a saddle, a chest, horse or wolf armour or a harness
 - carrying a block, items in an inventory or chest, or an item in a hand. The plain weapon a
@@ -68,9 +76,15 @@ limited.
 - dropped by a player who died
 - younger than 10 seconds
 - named, with an item name or custom data (as the items of other plugins often are), or enchanted
+- lying as an entity with a custom name or with data of another plugin
+- holding something, as a chest item with its contents does
 - of a kept type: beacon, dragon egg, elytra, enchanted golden apple, filled map, heavy core, mace,
-  nether star, netherite items, totem of undying, trident, written book, bundles and shulker boxes
+  nether star, netherite items, player head, totem of undying, trident, book and quill, written
+  book, bundles and shulker boxes
 - set never to despawn or never to be picked up, as decorations are
+
+The settings `keep-death-drops`, `keep-named-items`, `keep-enchanted-items`,
+`keep-filled-containers`, `keep-items` and `min-age-seconds` change what is kept.
 
 ![Thirty chickens and one named Henrietta, then only four of them, Henrietta among them](docs/images/limits.png)
 
@@ -89,11 +103,15 @@ The console may run all of them.
 
 ## Configuration
 
-By default items are swept every 10 minutes, with warnings 60, 30, 10 and 5 to 1 seconds before,
-and the limits are checked every 30 seconds: 200 item stacks per chunk. **Mob limits are off**;
-`config.toml` lists examples to uncomment. Every key, the settings of single worlds and the
+By default items are swept every 10 minutes, with warnings 60, 30, 10 and 5 to 1 seconds before.
+**The limits per chunk are off**, for items and for mobs: set `items-per-chunk`, or uncomment the
+examples under `[limits.mobs]`. Limits you set are checked every 30 seconds. Every key, the settings of single worlds and the
 defaults are described in
 [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+
+> [!WARNING]
+> The item limit removes surplus item stacks **without a warning in chat**. Item stacks that are
+> kept count towards the limit, so in such a chunk more of the other stacks go.
 
 > [!WARNING]
 > A mob limit removes every surplus mob of that type in a chunk, **including bred and dyed animals
@@ -140,6 +158,7 @@ your hardware and world.
 - Limits count per chunk (16 x 16 blocks). A farm across a chunk border has the limit on each side.
 - Removed mobs vanish without loot or experience. Which of the surplus mobs and items go is not
   defined.
+- Mobs and items that are never removed still count towards a limit.
 - Items a player throws away on purpose are swept like any other once they are old enough.
 - Drops of a death are marked within 8 blocks of the player, one tick later, and keep the mark for
   good; Vanilla still despawns them after five minutes of ticking.

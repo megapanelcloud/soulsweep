@@ -16,11 +16,28 @@ pub fn item(data: &Compound) -> Option<Item> {
             .unwrap_or(1),
         age: number(data, "Age").and_then(to_i32).unwrap_or(0),
         pickup_delay: number(data, "PickupDelay").and_then(to_i32).unwrap_or(0),
-        // Plugin items often carry their name or their identity in these.
+        // Plugin items often carry their name or their identity in these, and plugins also
+        // name or mark the dropped entity itself.
         named: has("minecraft:custom_name")
             || has("minecraft:item_name")
-            || has("minecraft:custom_data"),
+            || has("minecraft:custom_data")
+            || data.get("CustomName").is_some()
+            || plugin_data(data),
         enchanted: has("minecraft:enchantments") || has("minecraft:stored_enchantments"),
+        // What cannot be read counts as filled.
+        filled: components
+            .and_then(|c| c.get("minecraft:container"))
+            .is_some_and(|c| c.as_list().is_none_or(|l| !l.is_empty())),
+    })
+}
+
+/// Persistent data of another plugin on an entity. SoulSweep's own mark of a death drop has a
+/// setting of its own.
+fn plugin_data(data: &Compound) -> bool {
+    data.get("BukkitValues").is_some_and(|values| {
+        values
+            .as_compound()
+            .is_none_or(|v| v.iter().any(|(key, _)| !key.starts_with("soulsweep:")))
     })
 }
 
@@ -125,6 +142,7 @@ mod tests {
             pickup_delay: 10,
             named: true,
             enchanted: false,
+            filled: false,
         };
         assert_eq!(item(&data), Some(expected));
         assert_eq!(item(&Compound::new()), None);
@@ -199,6 +217,33 @@ mod tests {
         assert!(mob(&cart, "minecraft:chest_minecart", false).stays());
         let enderman = Compound::new().with("carriedBlockState", Compound::new());
         assert!(mob(&enderman, "minecraft:enderman", false).stays());
+    }
+
+    #[test]
+    fn names_and_plugin_data_on_the_entity_count_as_names() {
+        let plain = Compound::new().with("Item", Compound::new().with("id", "minecraft:stick"));
+        let named =
+            |key: &str, value: Nbt| item(&plain.clone().with(key, value)).is_some_and(|i| i.named);
+        let values = |key: &str| Nbt::Compound(Compound::new().with(key, Nbt::Int(1)));
+        assert!(!item(&plain).is_some_and(|i| i.named));
+        assert!(named("CustomName", Nbt::String("Prize".to_owned())));
+        assert!(named("BukkitValues", values("other:id")));
+        assert!(named("BukkitValues", Nbt::Int(1)));
+        assert!(!named("BukkitValues", values("soulsweep:death-drop")));
+        assert!(!named("BukkitValues", Nbt::Compound(Compound::new())));
+    }
+
+    #[test]
+    fn only_a_container_with_something_in_it_is_filled() {
+        let filled = |content: Vec<Nbt>| {
+            let components = Compound::new().with("minecraft:container", Nbt::List(content));
+            let stack = Compound::new()
+                .with("id", "minecraft:chest")
+                .with("components", components);
+            item(&Compound::new().with("Item", stack)).is_some_and(|i| i.filled)
+        };
+        assert!(filled(vec![Nbt::Compound(Compound::new())]));
+        assert!(!filled(Vec::new()));
     }
 
     #[test]

@@ -38,6 +38,7 @@ pub struct Sweep {
     pub keep_death_drops: bool,
     pub keep_named_items: bool,
     pub keep_enchanted_items: bool,
+    pub keep_filled_containers: bool,
     pub keep_items: Vec<String>,
     pub batch_size: usize,
 }
@@ -100,8 +101,10 @@ impl Default for Sweep {
             "minecraft:mace",
             "minecraft:nether_star",
             "minecraft:netherite_*",
+            "minecraft:player_head",
             "minecraft:totem_of_undying",
             "minecraft:trident",
+            "minecraft:writable_book",
             "minecraft:written_book",
             "*bundle",
             "*shulker_box",
@@ -115,6 +118,7 @@ impl Default for Sweep {
             keep_death_drops: true,
             keep_named_items: true,
             keep_enchanted_items: true,
+            keep_filled_containers: true,
             keep_items: keep.map(String::from).to_vec(),
             batch_size: 200,
         }
@@ -123,11 +127,12 @@ impl Default for Sweep {
 
 impl Default for Limits {
     fn default() -> Limits {
-        // No mob limits: they also remove bred animals and what farms collect.
+        // No limits: they remove without a warning, and mob limits also remove bred animals and
+        // what farms collect.
         Limits {
             enabled: true,
             interval_seconds: 30,
-            items_per_chunk: 200,
+            items_per_chunk: 0,
             mobs: BTreeMap::new(),
         }
     }
@@ -313,7 +318,8 @@ fn higher(a: usize, b: usize) -> usize {
 }
 
 /// Players are no mobs and items have a limit of their own. Decorations, stands and thrown
-/// tridents hold players' things, bosses and special minecarts are not to be lost.
+/// tridents hold players' things, bosses and special minecarts are not to be lost. Players build
+/// snow and copper golems, and nothing saved tells those from others.
 fn can_limit(name: &str) -> bool {
     let name = name.strip_prefix("minecraft:").unwrap_or(name);
     !matches!(
@@ -331,6 +337,8 @@ fn can_limit(name: &str) -> bool {
             | "interaction"
             | "marker"
             | "mannequin"
+            | "snow_golem"
+            | "copper_golem"
             | "wither"
             | "ender_dragon"
             | "elder_guardian"
@@ -403,8 +411,20 @@ mod tests {
     }
 
     #[test]
-    fn mobs_are_only_limited_when_asked_for() {
+    fn built_golems_without_a_mark_are_never_limited() {
+        let settings =
+            Settings::parse("[limits.mobs]\nsnow_golem = 1\ncopper_golem = 1\niron_golem = 1")
+                .unwrap();
+        let mobs = settings.rules(None).mobs;
+        assert_eq!(mobs.keys().collect::<Vec<_>>(), ["minecraft:iron_golem"]);
+    }
+
+    #[test]
+    fn limits_are_only_on_when_asked_for() {
         assert!(Settings::default().rules(None).mobs.is_empty());
+        assert_eq!(Settings::default().rules(None).items_per_chunk, 0);
+        let kept = Settings::parse("[limits]\nitems-per-chunk = 200").unwrap();
+        assert_eq!(kept.rules(None).items_per_chunk, 200);
         // A file written by 0.1.0 keeps the limits it lists, without what is never limited now.
         let settings = Settings::parse(
             "[limits.mobs]\n\"minecraft:cow\" = 50\n\"painting\" = 1\n\"wither\" = 1",

@@ -3,6 +3,28 @@
 All notable changes to this project are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.2] - 2026-12-24
+
+### Changed
+
+- The item limit per chunk is off by default. When switched on, it removes items without a warning
+  in chat. An existing `config.toml` keeps its `items-per-chunk`: set it to `0` to switch it off.
+- Book and quill (`minecraft:writable_book`) and player heads are kept by default. An existing
+  `config.toml` keeps its `keep-items` list: add `"minecraft:writable_book"` and
+  `"minecraft:player_head"` yourself.
+- Snow golems and copper golems are never limited, because nothing saved tells whether a player
+  built one. A limit listed for them is ignored with a warning in the log.
+
+### Added
+
+- `keep-filled-containers` (default `true`): items with something inside are kept. This applies to
+  an existing `config.toml` too.
+
+### Fixed
+
+- Dropped items whose entity has a custom name or plugin data are kept, as far as
+  `keep-named-items` is on.
+
 ## [0.1.1] - 2026-12-24
 
 ### Changed

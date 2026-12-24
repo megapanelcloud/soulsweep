@@ -18,10 +18,12 @@ announce-result = true
 min-age-seconds = 10
 # Leave the items a player dropped when they died. They still despawn as in Vanilla.
 keep-death-drops = true
-# Leave items with a custom name, an item name or custom data (as the items of other plugins
-# have), and enchanted items and books.
+# Leave items with a custom name, an item name, custom data or plugin data (as the items of
+# other plugins have), on the stack or on the dropped entity, and enchanted items and books.
 keep-named-items = true
 keep-enchanted-items = true
+# Leave items with something inside (the `minecraft:container` component).
+keep-filled-containers = true
 # Item types that are never removed. `*` stands for any text. Every entry has to match an item.
 keep-items = [
     "minecraft:beacon",
@@ -33,8 +35,10 @@ keep-items = [
     "minecraft:mace",
     "minecraft:nether_star",
     "minecraft:netherite_*",
+    "minecraft:player_head",
     "minecraft:totem_of_undying",
     "minecraft:trident",
+    "minecraft:writable_book",
     "minecraft:written_book",
     "*bundle",
     "*shulker_box",
@@ -47,8 +51,10 @@ batch-size = 200
 enabled = true
 # Seconds between two checks of a world (5 or more).
 interval-seconds = 30
-# Item stacks lying in one chunk; 0 for no limit. The items of `[sweep]` stay safe here too.
-items-per-chunk = 200
+# Item stacks lying in one chunk; 0 for no limit, which is the default. A limit removes the
+# surplus without a warning in chat. The items `[sweep]` keeps are never removed, but they count
+# towards the limit, so more of the other items go in such a chunk.
+items-per-chunk = 0
 
 # Mobs of one type in one chunk. Off by default: remove the `#` in front of a type to limit it.
 # Types that are not listed have no limit; 0 means no limit.
