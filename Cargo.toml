@@ -1,0 +1,32 @@
+[package]
+name = "soulsweep"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Clear lag for Soulshale: timed removal of dropped items with warnings, and limits for crowded mobs and items."
+publish = false
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+soulshale-plugin = { git = "https://github.com/hthoene/soulshale", tag = "v0.1.0-beta.37+mc26.4.1" }
+serde = { version = "1.0", features = ["derive"] }
+toml = "0.9"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+indexing_slicing = "warn"
+todo = "warn"
+unimplemented = "warn"
+too_many_lines = "warn"
+
+[profile.release]
+# The host catches a plugin's panic; aborting would take the server down.
+panic = "unwind"

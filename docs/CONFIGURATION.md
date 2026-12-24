@@ -1,0 +1,104 @@
+# Configuration
+
+The file is `plugins/soulsweep/config.toml`. It is written on the first start and read again with
+`/soulsweep reload`. Keys that are left out take their default. A misspelled key or a value out of
+range rejects the whole file, because guessing could remove what you meant to keep.
+
+`config-version` is the layout of the file; leave it at `1`.
+
+## `[sweep]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Sweep on a timer. `/soulsweep now` works either way. |
+| `interval-seconds` | `600` | Seconds between two sweeps of a world, 10 or more. |
+| `warning-seconds` | `[60, 30, 10, 5, 4, 3, 2, 1]` | When the players of the world are warned. |
+| `announce-result` | `true` | Tell the players of a world how much was removed. |
+| `min-age-seconds` | `10` | Younger items are left alone. |
+| `keep-death-drops` | `true` | Leave what a player dropped when they died. |
+| `keep-named-items` | `true` | Leave items with a custom name. |
+| `keep-enchanted-items` | `true` | Leave enchanted items and enchanted books. |
+| `keep-items` | see below | Item types that are never removed. |
+| `batch-size` | `200` | Entities looked at per tick and world, 1 to 5000. Used by sweeps and limit checks. |
+
+`keep-items` takes item names with or without `minecraft:`; `*` stands for any text. A list of your
+own replaces the default one:
+
+```toml
+keep-items = [
+    "minecraft:beacon", "minecraft:dragon_egg", "minecraft:elytra",
+    "minecraft:enchanted_golden_apple", "minecraft:filled_map", "minecraft:heavy_core",
+    "minecraft:mace", "minecraft:nether_star", "minecraft:netherite_*",
+    "minecraft:totem_of_undying", "minecraft:trident", "minecraft:written_book",
+    "*bundle", "*shulker_box",
+]
+```
+
+Items that never despawn or cannot be picked up are always left alone.
+
+## `[limits]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Check the limits on a timer. `/soulsweep limits` works either way. |
+| `interval-seconds` | `30` | Seconds between two checks of a world, 5 or more. |
+| `items-per-chunk` | `200` | Item stacks in one chunk, `0` for no limit. The items `[sweep]` keeps are kept here too. Which of the surplus stacks go is not defined. |
+
+## `[limits.mobs]`
+
+One line per mob type: how many of it one chunk may hold. Types that are not listed have no limit,
+`0` means no limit. A table of your own replaces the default one.
+
+| Default | Types |
+|---|---|
+| 50 | chicken, cow, mooshroom, pig, rabbit, sheep |
+| 40 | creeper, drowned, enderman, magma_cube, skeleton, slime, spider, zombie, zombified_piglin |
+| 30 | bat, glow_squid, squid |
+
+Named, tamed and otherwise protected mobs count towards the limit but are never removed, so a chunk
+can hold more than the limit. `player` and `armor_stand` cannot be limited. Villagers have no limit
+by default; if you set one, villagers with a job or trading experience stay.
+
+## `[messages]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `warning` | `""` | Your own warning in [MiniMessage](https://docs.advntr.dev/minimessage/format.html); `{seconds}` is the time left. |
+| `result` | `""` | Your own message after a sweep; `{items}` is the number of items. |
+
+Empty texts use the translations in `plugins/soulsweep/lang/`, in each player's language. Your own
+texts may hold placeholders of other plugins, which
+[soulshale-placeholders](https://github.com/MobilGame06/soulshale-placeholders) and others fill in
+per player:
+
+```toml
+[messages]
+warning = "<gold>Items are swept in <red>{seconds}</red> seconds, %player_name%!"
+```
+
+## `[worlds.<name>]`
+
+Settings of one world, by its name (`world`, `world_nether`, `world_the_end`, the folder of another
+world) or its dimension (`minecraft:the_end`, quoted). A name that matches no loaded world is
+reported in the log.
+
+| Key | Meaning |
+|---|---|
+| `sweep` | `false`: never sweep this world, also not by command. `true`: sweep it even if `[sweep] enabled` is `false`. |
+| `limits` | The same for the limits. |
+| `interval-seconds`, `warning-seconds` | Instead of the general ones. |
+| `keep-items` | Kept in addition to the general list. |
+| `items-per-chunk` | Instead of the general one. |
+| `mobs` | Limits per type on top of the general ones, `0` removes one. |
+
+```toml
+[worlds."minecraft:the_end"]
+sweep = false
+limits = false
+
+[worlds.world_nether]
+interval-seconds = 900
+warning-seconds = [30, 5]
+keep-items = ["minecraft:blaze_rod"]
+mobs = { "minecraft:zombified_piglin" = 80, "minecraft:enderman" = 0 }
+```

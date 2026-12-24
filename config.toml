@@ -1,0 +1,93 @@
+# SoulSweep. `/soulsweep reload` reads this file again.
+# A key that is misspelled or has a wrong value stops all removing until it is fixed.
+
+# The layout of this file; leave it as it is.
+config-version = 1
+
+[sweep]
+# Remove dropped items on a timer. `/soulsweep now` works either way.
+enabled = true
+# Seconds between two sweeps of a world (10 or more).
+interval-seconds = 600
+# Seconds before a sweep at which the players of the world are warned in chat.
+warning-seconds = [60, 30, 10, 5, 4, 3, 2, 1]
+# Tell the players of a world how much a sweep removed.
+announce-result = true
+# Items that have lain for less than this many seconds are left alone.
+min-age-seconds = 10
+# Leave the items a player dropped when they died. They still despawn as in Vanilla.
+keep-death-drops = true
+# Leave items with a custom name, and enchanted items and books.
+keep-named-items = true
+keep-enchanted-items = true
+# Item types that are never removed. `*` stands for any text.
+keep-items = [
+    "minecraft:beacon",
+    "minecraft:dragon_egg",
+    "minecraft:elytra",
+    "minecraft:enchanted_golden_apple",
+    "minecraft:filled_map",
+    "minecraft:heavy_core",
+    "minecraft:mace",
+    "minecraft:nether_star",
+    "minecraft:netherite_*",
+    "minecraft:totem_of_undying",
+    "minecraft:trident",
+    "minecraft:written_book",
+    "*bundle",
+    "*shulker_box",
+]
+# How many entities are looked at in one tick and world. Lower spreads a sweep further.
+batch-size = 200
+
+[limits]
+# Remove mobs and items that are too many in one chunk (16 x 16 blocks).
+enabled = true
+# Seconds between two checks of a world (5 or more).
+interval-seconds = 30
+# Item stacks lying in one chunk; 0 for no limit. The items of `[sweep]` stay safe here too.
+items-per-chunk = 200
+
+# Mobs of one type in one chunk. Types that are not listed have no limit; 0 means no limit.
+# Named, tamed, leashed, ridden and saddled mobs, and others a player would miss, are never
+# removed, see the README.
+[limits.mobs]
+"minecraft:chicken" = 50
+"minecraft:cow" = 50
+"minecraft:mooshroom" = 50
+"minecraft:pig" = 50
+"minecraft:rabbit" = 50
+"minecraft:sheep" = 50
+"minecraft:squid" = 30
+"minecraft:glow_squid" = 30
+"minecraft:bat" = 30
+"minecraft:creeper" = 40
+"minecraft:drowned" = 40
+"minecraft:enderman" = 40
+"minecraft:skeleton" = 40
+"minecraft:slime" = 40
+"minecraft:magma_cube" = 40
+"minecraft:spider" = 40
+"minecraft:zombie" = 40
+"minecraft:zombified_piglin" = 40
+
+[messages]
+# Texts of your own in MiniMessage, with placeholders of soulshale-placeholders. Empty: the
+# translated texts of lang/. `{seconds}` is the time left, `{items}` the number of items.
+warning = ""
+result = ""
+
+# Settings of a single world, by its name (`world`, `world_nether`) or dimension
+# (`minecraft:the_end`). Everything left out is taken from above. `sweep = false` and
+# `limits = false` leave the world alone, also for the commands.
+#
+# [worlds."minecraft:the_end"]
+# sweep = false
+# limits = false
+#
+# [worlds.world_nether]
+# interval-seconds = 900
+# warning-seconds = [30, 5]
+# keep-items = ["minecraft:blaze_rod"]    # in addition to the list above
+# items-per-chunk = 300
+# mobs = { "minecraft:zombified_piglin" = 80, "minecraft:enderman" = 0 }

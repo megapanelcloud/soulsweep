@@ -1,0 +1,15 @@
+{
+  "soulsweep.warning": "[SoulSweep] Items on the ground are removed in %s seconds.",
+  "soulsweep.warning_one": "[SoulSweep] Items on the ground are removed in 1 second.",
+  "soulsweep.result": "[SoulSweep] Removed %s items from the ground.",
+  "soulsweep.result_one": "[SoulSweep] Removed 1 item from the ground.",
+  "soulsweep.unreadable": "Nothing is removed while config.toml cannot be read. Fix it and run /soulsweep reload.",
+  "soulsweep.busy": "%s is being worked on already.",
+  "soulsweep.now.done": "%s: removed %s items in %s stacks.",
+  "soulsweep.limits.done": "%s: removed %s mobs and %s items over the limits.",
+  "soulsweep.status.next": "%s: next sweep in %s",
+  "soulsweep.status.off": "%s: no timed sweeps",
+  "soulsweep.status.total": "Removed since the server started: %s items, %s mobs",
+  "soulsweep.reload.done": "config.toml loaded.",
+  "soulsweep.reload.failed": "config.toml was not loaded, the settings stay: %s"
+}

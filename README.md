@@ -1,0 +1,162 @@
+<img src="docs/images/icon.png" alt="" width="96" align="right">
+
+# SoulSweep
+
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
+Clear lag for [Soulshale](https://soulshale.org) servers: removes dropped items on a timer with a
+warning in chat and limits crowded mobs, while named and tamed animals stay safe.
+
+![Dropped items, a named wolf and a named pig, and two warnings in chat](docs/images/sweep-warning.png)
+
+![The same place afterwards: the items are gone, both animals are still there](docs/images/sweep-done.png)
+
+*Before and after a sweep on a test server, seen with the free
+[Minecraft web client](https://github.com/zardoy/minecraft-web-client), not with Mojang's client.*
+
+> [!TIP]
+> **Need a Minecraft server?** Host your Soulshale server at [MegaPanel](https://megapanel.cloud/): free Soulshale package, plugins, console and backups in one panel.
+
+## Features
+
+- Removes dropped items in every world on a timer and warns the players of that world first.
+- Removes at once with `/soulsweep now`.
+- Keeps mobs and item stacks in one chunk under a limit, set per type.
+- Spares what players would miss, without any setup.
+- Its own settings for every world.
+- Works on each world's own thread, a few entities per tick.
+- Texts in English and German, or your own with placeholders.
+
+SoulSweep leaves to Soulshale what it already does: finding the cause of lag (`/soulshale lag`),
+activation range and merging of items.
+
+## Installation
+
+1. Download `soulsweep-<version>.soul` from the
+   [releases page](https://github.com/megapanelcloud/soulsweep/releases) and put it into the
+   server's `plugins/` folder.
+2. Restart the server. The settings appear in `plugins/soulsweep/config.toml`.
+
+Version 0.1.0 needs Soulshale `0.1.0-beta.37` or newer and was tested on `0.1.0-beta.37` and
+`0.1.0-beta.38` (Minecraft 26.4.1). The released package holds a library for Linux on x86_64;
+for other systems, build it from source.
+
+## What is never removed
+
+**Mobs** that are any of these:
+
+- named, tamed or owned by a player, foxes that trust one, golems a player built
+- leashed, riding something or ridden
+- wearing a saddle, a chest, armour or a harness, or carrying something in an inventory of their own
+- set never to despawn, for example because they picked up a player's items or came out of a bucket
+- villagers with a job or trading experience, zombie villagers that are being cured
+- without AI or invulnerable, as the characters of server plugins and maps often are
+
+Players and armour stands are never limited.
+
+**Items** that are any of these:
+
+- dropped by a player who died
+- younger than 10 seconds
+- named or enchanted
+- of a kept type: beacon, dragon egg, elytra, enchanted golden apple, filled map, heavy core, mace,
+  nether star, netherite items, totem of undying, trident, written book, bundles and shulker boxes
+- set never to despawn or never to be picked up, as decorations are
+
+![Thirty chickens and one named Henrietta, then only four of them, Henrietta among them](docs/images/limits.png)
+
+*A limit of 4 chickens per chunk, before and after `/soulsweep limits`.*
+
+## Commands and permissions
+
+| Command | What it does | Permission | Default |
+|---|---|---|---|
+| `/soulsweep status` | When each world is swept next, and what was removed | `soulsweep.command.status` | everyone |
+| `/soulsweep now` | Removes dropped items in every world at once | `soulsweep.command.now` | operators |
+| `/soulsweep limits` | Checks the limits at once | `soulsweep.command.limits` | operators |
+| `/soulsweep reload` | Reads `config.toml` again | `soulsweep.command.reload` | operators |
+
+The console may run all of them.
+
+## Configuration
+
+By default items are swept every 10 minutes, with warnings 60, 30, 10 and 5 to 1 seconds before,
+and the limits are checked every 30 seconds: 200 item stacks and 30 to 50 mobs of a common type per
+chunk. Every key, the settings of single worlds and the defaults are described in
+[docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+
+> [!IMPORTANT]
+> The mob limits are on from the start and remove surplus farm animals too. Raise them, set a type
+> to `0` or turn them off with `enabled = false` under `[limits]` if your players keep large farms.
+
+A config with a misspelled key or a wrong value is rejected as a whole: after a reload the old
+settings stay, after a restart nothing is removed until it is fixed.
+
+## Placeholders
+
+With [soulshale-placeholders](https://github.com/MobilGame06/soulshale-placeholders), or any plugin
+that asks the server for them. SoulSweep runs without it.
+
+| Placeholder | Value | Example |
+|---|---|---|
+| `%soulsweep_time%` | Seconds to the next timed sweep of any world | `574` |
+| `%soulsweep_time_formatted%` | The same as a clock | `9:34` |
+| `%soulsweep_time_<world>%` | Seconds to the next sweep of a world | `%soulsweep_time_world_nether%` → `874` |
+| `%soulsweep_time_formatted_<world>%` | The same as a clock | `14:34` |
+| `%soulsweep_last_items%` | Items the last sweep that found something removed | `60` |
+| `%soulsweep_total_items%` | Items removed since the server started | `5000` |
+| `%soulsweep_total_mobs%` | Mobs removed since the server started | `840` |
+
+The time placeholders stay as written when no timed sweep is running for them.
+
+## Performance
+
+Measured with `/soulshale lag` on a test server in the flat overworld, with 5,000 item stacks and
+2,000 cows, chickens and zombies, and limits of 10 per type and chunk:
+
+| | Time per tick | TPS |
+|---|---|---|
+| Before | 96.1 ms | 10.3 |
+| 10 seconds with the sweep and the limit check (SoulSweep: 0.8 ms per tick) | 40.8 ms | 23.1 (catching up) |
+| After | 24.1 ms | 20.0 |
+
+All 5,000 stacks and 840 surplus mobs were gone within about two seconds. Your numbers depend on
+your hardware and world.
+
+## Good to know
+
+- Only loaded chunks are looked at. Items in unloaded chunks do not age and do no harm.
+- Limits count per chunk (16 x 16 blocks). A farm across a chunk border has the limit on each side.
+- Removed mobs vanish without loot or experience. Which of the surplus mobs and items go is not
+  defined.
+- Items a player throws away on purpose are swept like any other once they are old enough.
+- Drops of a death are marked within 8 blocks of the player, one tick later, and keep the mark for
+  good; Vanilla still despawns them after five minutes of ticking.
+- A shorter interval set by a reload applies at once, a longer one after the next sweep.
+- Soulshale's own lookup does not know `world_nether` and `world_the_end`; SoulSweep resolves both
+  for the default world.
+
+## Building
+
+Rust 1.99 is needed (`rust-toolchain.toml` picks it).
+
+```
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+scripts/package.sh
+```
+
+`scripts/package.sh` writes `dist/soulsweep-<version>.soul` and `dist/SHA256SUMS`.
+
+## License
+
+SoulSweep is licensed under the [Apache License 2.0](LICENSE). The licences of the libraries
+compiled into it are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES); the `.soul` package also
+carries the notices of the Rust standard library. The MegaPanel name and logo are not covered by
+the Apache-2.0 license.
+
+---
+Made by [MegaPanel](https://megapanel.cloud/) · Host your Soulshale server now at [megapanel.cloud](https://megapanel.cloud/)
+
+Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
