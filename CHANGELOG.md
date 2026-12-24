@@ -3,6 +3,28 @@
 All notable changes to this project are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.0] - 2026-12-24
+
+### Changed
+
+- The countdown to a sweep is a boss bar instead of a chat line at every warning. This applies to
+  an existing `config.toml` too: `warning-display = "chat"` under `[sweep]` brings the lines back,
+  `"actionbar"` shows them above the hotbar, `"off"` turns them off. Your own `[messages] warning`
+  shows in the same place.
+- Messages share one look: a `Sweep » ` prefix, one colour for text and one for numbers, set under
+  the new `[style]` table. Worlds are called "Overworld", "Nether" and "The End" instead of their
+  dimension keys.
+- `/soulsweep now` and `/soulsweep limits` say "nothing to remove" instead of counting zeros, and
+  whoever runs `now` no longer gets the announcement on top of the answer.
+- A rejected `config.toml` is explained in one line in chat; the log holds the details.
+- If you keep your own `lang/` files, remove `[SoulSweep] ` from them: the plugin adds the prefix.
+
+### Added
+
+- `/soulsweep` and `/soulsweep help`: a clickable list of the commands you may use.
+- `/soulsweep limits` says so when no limit is set.
+- English texts for keys that an installed `lang/en_us.json` lacks.
+
 ## [0.1.2] - 2026-12-24
 
 ### Changed

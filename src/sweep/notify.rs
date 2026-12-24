@@ -3,10 +3,11 @@
 use std::sync::Arc;
 
 use soulshale_plugin::prelude::*;
-use soulshale_plugin::{Component, TextColor, services};
+use soulshale_plugin::{Component, services};
 
 use super::plan::entities;
-use crate::logic::text;
+use crate::logic::text::{self, Arg};
+use crate::messages;
 use crate::state::State;
 
 #[derive(Clone, Copy, Debug)]
@@ -15,47 +16,89 @@ pub enum Notice {
     Result(u64),
 }
 
-/// Sends a notice to every player of a world. Run it on the world's owner.
-pub fn world(ctx: &Ctx<'_>, state: &Arc<State>, world: World, notice: Notice) -> Result<()> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    Chat,
+    Actionbar,
+}
+
+/// The players of a world. Run it on the world's owner.
+pub fn players(ctx: &Ctx<'_>, world: World) -> Result<Vec<Uuid>> {
     let player = Key::of("minecraft:player")?;
-    for found in entities(ctx, world, player)? {
+    let found = entities(ctx, world, player)?;
+    Ok(found.into_iter().map(|e| e.uuid).collect())
+}
+
+/// Sends a notice to every player of a world but `skip`. Run it on the world's owner.
+pub fn world(
+    ctx: &Ctx<'_>,
+    state: &Arc<State>,
+    world: World,
+    notice: Notice,
+    place: Place,
+    skip: Option<Uuid>,
+) -> Result<()> {
+    for uuid in players(ctx, world)? {
+        if skip.is_some_and(|s| s.to_u128() == uuid.to_u128()) {
+            continue;
+        }
+        let player = Player::new(uuid);
+        let message = compose(state, uuid, notice);
+        let sent = match place {
+            Place::Actionbar => player.action_bar(message.bare()),
+            Place::Chat => player.send(message.chat(state)),
+        };
         // A player who leaves meanwhile must not keep the others from hearing it.
-        if let Err(e) = Player::new(found.uuid).send(compose(state, found.uuid, notice)) {
-            soulshale_plugin::debug!("could not tell {:?}: {e}", found.uuid);
+        if let Err(e) = sent {
+            soulshale_plugin::debug!("could not tell {uuid:?}: {e}");
         }
     }
     Ok(())
 }
 
+pub enum Message {
+    /// The config's own text, shown as written.
+    Own(Text),
+    Translated(Box<Component>),
+}
+
+impl Message {
+    /// Without the prefix, for the bars.
+    pub fn bare(self) -> Text {
+        match self {
+            Message::Own(text) => text,
+            Message::Translated(line) => (*line).into(),
+        }
+    }
+
+    fn chat(self, state: &State) -> Text {
+        match self {
+            Message::Own(text) => text,
+            Message::Translated(line) => messages::prefixed(&state.settings().style, *line).into(),
+        }
+    }
+}
+
 /// The config's own text if it has one, else the translated one.
-pub fn compose(state: &State, player: Uuid, notice: Notice) -> Text {
+pub fn compose(state: &State, player: Uuid, notice: Notice) -> Message {
     let settings = state.settings();
-    let (own, key, name, value, color) = match notice {
-        Notice::Warning(seconds) => (
-            &settings.messages.warning,
-            "soulsweep.warning",
-            "seconds",
-            seconds,
-            TextColor::YELLOW,
-        ),
-        Notice::Result(items) => (
-            &settings.messages.result,
-            "soulsweep.result",
-            "items",
-            items,
-            TextColor::GREEN,
-        ),
+    let style = &settings.style;
+    let (own, name, value) = match notice {
+        Notice::Warning(seconds) => (&settings.messages.warning, "seconds", seconds),
+        Notice::Result(items) => (&settings.messages.result, "items", items),
     };
     if own.is_empty() {
-        let message = if value == 1 {
-            Component::translatable(format!("{key}_one"))
-        } else {
-            Component::translatable(key).args([value.to_string()])
+        let (key, number) = match notice {
+            Notice::Warning(seconds) => text::warning_words(seconds),
+            Notice::Result(1) => ("soulsweep.result_one", 1),
+            Notice::Result(items) => ("soulsweep.result", items),
         };
-        return message.color(color).into();
+        let args = [Arg::Value(number.to_string())];
+        let line = messages::translated(style, key, &args, &style.text);
+        return Message::Translated(Box::new(line));
     }
     let filled = text::fill(own, &[(name, value)]);
     // Without soulshale-placeholders the placeholders stay as they are written.
     let resolved = services::resolve_placeholders(Some(player), &filled).unwrap_or(filled);
-    Text::mini(&resolved)
+    Message::Own(Text::mini(&resolved))
 }

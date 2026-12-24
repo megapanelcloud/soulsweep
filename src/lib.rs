@@ -3,7 +3,7 @@
 //! * [`logic`] holds the rules without server calls, [`config`] the settings and [`facts`]
 //!   reads entity data for the rules;
 //! * [`sweep`] counts down, removes and tells players, [`events`] marks death drops,
-//!   [`commands`] is `/soulsweep`, [`placeholders`] answers `%soulsweep_…%`.
+//!   [`commands`] is `/soulsweep`, [`messages`] words and colours what players read, [`placeholders`] answers `%soulsweep_…%`.
 //!
 //! Every entity is handled on the thread of its world. No lock is held during a call into the
 //! server.
@@ -12,7 +12,9 @@ mod commands;
 mod config;
 mod events;
 mod facts;
+mod lang;
 mod logic;
+mod messages;
 mod placeholders;
 mod state;
 mod storage;
@@ -46,6 +48,7 @@ impl ConcurrentPlugin for SoulSweep {
     }
 
     fn enable(&self, _: &Ctx<'_>) -> Result<()> {
+        lang::fill_missing()?;
         if let Err(problem) = check_names(&self.state.settings()) {
             self.state.set_settings(rejected(&problem));
         }

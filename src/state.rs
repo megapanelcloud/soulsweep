@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
+use soulshale_plugin::bossbar::BossBar;
 use soulshale_plugin::{Key, Result, World, registry_entries};
 
 use crate::config::{Rules, Settings, WorldSettings};
@@ -38,6 +39,8 @@ pub struct State {
     pub item_kind: Key,
     timers: Mutex<HashMap<World, Timers>>,
     busy: Mutex<HashSet<(World, Work)>>,
+    /// The countdown bars of each world's players.
+    bars: Mutex<HashMap<World, HashMap<u128, BossBar>>>,
     pub totals: Totals,
 }
 
@@ -66,6 +69,7 @@ impl State {
             item_kind: Key::of("minecraft:item")?,
             timers: Mutex::default(),
             busy: Mutex::default(),
+            bars: Mutex::default(),
             totals: Totals::default(),
         })
     }
@@ -92,6 +96,28 @@ impl State {
             state: Arc::clone(self),
             what: (world, work),
         })
+    }
+
+    /// Hands out a world's bars. Dropping them takes them from the players; that is a call
+    /// into the server, so it happens after the lock.
+    pub fn take_bars(&self, world: World) -> HashMap<u128, BossBar> {
+        lock(&self.bars).remove(&world).unwrap_or_default()
+    }
+
+    /// The bars of the worlds that are not `loaded` any more.
+    pub fn take_bars_of_other(
+        &self,
+        loaded: impl Fn(World) -> bool,
+    ) -> Vec<HashMap<u128, BossBar>> {
+        let mut bars = lock(&self.bars);
+        let gone: Vec<World> = bars.keys().copied().filter(|&w| !loaded(w)).collect();
+        gone.iter().filter_map(|w| bars.remove(w)).collect()
+    }
+
+    pub fn put_bars(&self, world: World, bars: HashMap<u128, BossBar>) {
+        // Dropped after the lock, should another call have stored some meanwhile.
+        let replaced = lock(&self.bars).insert(world, bars);
+        drop(replaced);
     }
 
     pub fn count(&self, items: u64, mobs: u64) {

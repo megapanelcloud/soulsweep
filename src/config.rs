@@ -4,7 +4,10 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
+use soulshale_plugin::TextColor;
+
 use crate::logic::pattern;
+use crate::logic::warning::Display;
 
 pub const DEFAULTS: &str = include_str!("../config.toml");
 
@@ -21,6 +24,7 @@ pub struct Settings {
     pub sweep: Sweep,
     pub limits: Limits,
     pub messages: Messages,
+    pub style: Style,
     pub worlds: BTreeMap<String, WorldSettings>,
     /// The config could not be read: nothing is removed, not even by command.
     #[serde(skip)]
@@ -33,6 +37,7 @@ pub struct Sweep {
     pub enabled: bool,
     pub interval_seconds: u64,
     pub warning_seconds: Vec<u64>,
+    pub warning_display: Display,
     pub announce_result: bool,
     pub min_age_seconds: u32,
     pub keep_death_drops: bool,
@@ -57,6 +62,30 @@ pub struct Limits {
 pub struct Messages {
     pub warning: String,
     pub result: String,
+}
+
+/// The look of what players read.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, rename_all = "kebab-case", deny_unknown_fields)]
+pub struct Style {
+    /// The name before chat lines; empty for none.
+    pub prefix: String,
+    pub accent: String,
+    pub text: String,
+    pub value: String,
+    pub error: String,
+}
+
+impl Default for Style {
+    fn default() -> Style {
+        Style {
+            prefix: "Sweep".to_owned(),
+            accent: "#5fd38d".to_owned(),
+            text: "gray".to_owned(),
+            value: "white".to_owned(),
+            error: "#ff6b6b".to_owned(),
+        }
+    }
 }
 
 /// What a `[worlds.<name>]` table can change.
@@ -113,6 +142,7 @@ impl Default for Sweep {
             enabled: true,
             interval_seconds: 600,
             warning_seconds: vec![60, 30, 10, 5, 4, 3, 2, 1],
+            warning_display: Display::default(),
             announce_result: true,
             min_age_seconds: 10,
             keep_death_drops: true,
@@ -145,6 +175,7 @@ impl Default for Settings {
             sweep: Sweep::default(),
             limits: Limits::default(),
             messages: Messages::default(),
+            style: Style::default(),
             worlds: BTreeMap::new(),
             unreadable: false,
         }
@@ -174,6 +205,11 @@ impl Settings {
         }
         if !(1..=MAX_BATCH).contains(&self.sweep.batch_size) {
             return Err(format!("sweep.batch-size must be 1 to {MAX_BATCH}"));
+        }
+        let style = &self.style;
+        let colors = [&style.accent, &style.text, &style.value, &style.error];
+        if let Some(name) = colors.iter().find(|name| TextColor::parse(name).is_none()) {
+            return Err(format!("style: `{name}` is not a colour"));
         }
         let intervals = self.worlds.values().filter_map(|w| w.interval_seconds);
         for interval in intervals.chain([self.sweep.interval_seconds]) {

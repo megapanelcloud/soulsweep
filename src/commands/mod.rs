@@ -1,13 +1,17 @@
 //! `/soulsweep` and its permissions.
 
+mod help;
 mod now;
 mod reload;
 mod status;
 
 use soulshale_plugin::prelude::*;
-use soulshale_plugin::{Concurrent, Sender, TextColor};
+use soulshale_plugin::{Concurrent, Sender};
 
 use crate::SoulSweep;
+use crate::logic::text::{Arg, world_label};
+use crate::messages::{self, Tone};
+use crate::state::State;
 use crate::sweep::ticker;
 
 pub fn register(load: &mut Load<SoulSweep, Concurrent>) -> Result<()> {
@@ -21,6 +25,10 @@ pub fn register(load: &mut Load<SoulSweep, Concurrent>) -> Result<()> {
     }
     load.command(
         Command::literal("soulsweep")
+            .executes(|this: &SoulSweep, _, inv| help::help(this, inv))
+            .then(
+                Command::literal("help").executes(|this: &SoulSweep, _, inv| help::help(this, inv)),
+            )
             .then(
                 Command::literal("now")
                     .requires("soulsweep.command.now")
@@ -52,24 +60,42 @@ fn asker(inv: &soulshale_plugin::Invocation<'_>) -> Option<Uuid> {
     }
 }
 
-/// A translated answer; the console reads the English words in its log.
-fn answer(asker: Option<Uuid>, key: &str, english: &str, args: &[String], color: TextColor) {
-    let Some(player) = asker else {
-        let english = args
-            .iter()
-            .fold(english.to_owned(), |text, arg| text.replacen("%s", arg, 1));
-        soulshale_plugin::info!("{english}");
-        return;
-    };
-    let message = Component::translatable(key)
-        .args(args.to_vec())
-        .color(color);
-    if let Err(e) = Player::new(player).send(message) {
+fn send(player: Uuid, line: Component) {
+    // The player may have left meanwhile.
+    if let Err(e) = Player::new(player).send(line) {
         soulshale_plugin::debug!("could not answer {player:?}: {e}");
     }
 }
 
-/// The world's name for a message.
-fn world_name(world: World) -> String {
-    ticker::name(world)
+/// A translated line behind the prefix; the console reads the English words in its log.
+fn answer(state: &State, asker: Option<Uuid>, key: &str, args: &[Arg], tone: Tone) {
+    let Some(player) = asker else {
+        soulshale_plugin::info!("{}", messages::english(key, args));
+        return;
+    };
+    let settings = state.settings();
+    let style = &settings.style;
+    let color = match tone {
+        Tone::Normal => &style.text,
+        Tone::Error => &style.error,
+    };
+    let line = messages::translated(style, key, args, color);
+    send(player, messages::prefixed(style, line));
+}
+
+/// An indented line below a headline.
+fn detail(state: &State, asker: Option<Uuid>, key: &str, args: &[Arg]) {
+    let Some(player) = asker else {
+        soulshale_plugin::info!("  {}", messages::english(key, args));
+        return;
+    };
+    let settings = state.settings();
+    let style = &settings.style;
+    let line = messages::translated(style, key, args, &style.text);
+    send(player, Component::text("  ").append(line));
+}
+
+/// The world as a message names it.
+fn label(world: World) -> Arg {
+    world_label(&ticker::name(world))
 }

@@ -6,4 +6,5 @@ pub mod protect;
 pub mod queue;
 pub mod text;
 pub mod timer;
+pub mod warning;
 pub mod worlds;

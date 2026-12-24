@@ -14,7 +14,8 @@ names what is wrong.
 |---|---|---|
 | `enabled` | `true` | Sweep on a timer. `/soulsweep now` works either way. |
 | `interval-seconds` | `600` | Seconds between two sweeps of a world, 10 or more. |
-| `warning-seconds` | `[60, 30, 10, 5, 4, 3, 2, 1]` | When the players of the world are warned. |
+| `warning-seconds` | `[60, 30, 10, 5, 4, 3, 2, 1]` | When the players of the world are warned; `[]` for no warnings. |
+| `warning-display` | `"bossbar"` | Where the warnings show, see below. |
 | `announce-result` | `true` | Tell the players of a world how much was removed. |
 | `min-age-seconds` | `10` | Younger items are left alone. |
 | `keep-death-drops` | `true` | Leave what a player dropped when they died. |
@@ -23,6 +24,15 @@ names what is wrong.
 | `keep-filled-containers` | `true` | Leave items with something inside (the `minecraft:container` component). |
 | `keep-items` | see below | Item types that are never removed. |
 | `batch-size` | `200` | Entities looked at per tick and world, 1 to 5000. Used by sweeps and limit checks. |
+
+`warning-display` is one of:
+
+| Value | What players of the world see |
+|---|---|
+| `"bossbar"` | One bar at the top of the screen that counts down every second and turns red for the last 10. It starts at the largest entry of `warning-seconds`, 60 seconds before the sweep at most; entries further ahead are told in chat. |
+| `"actionbar"` | A line above the hotbar at each entry of `warning-seconds`. |
+| `"chat"` | A chat line at each entry of `warning-seconds`. |
+| `"off"` | No warnings. |
 
 `keep-items` takes item names with or without `minecraft:`; `*` stands for any text. Every entry has
 to match at least one item. A list of your own replaces the default one:
@@ -85,11 +95,11 @@ built.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `warning` | `""` | Your own warning in [MiniMessage](https://docs.advntr.dev/minimessage/format.html); `{seconds}` is the time left. |
+| `warning` | `""` | Your own warning in [MiniMessage](https://docs.advntr.dev/minimessage/format.html); `{seconds}` is the time left. Shown where `warning-display` says. |
 | `result` | `""` | Your own message after a sweep; `{items}` is the number of items. |
 
 Empty texts use the translations in `plugins/soulsweep/lang/`, in each player's language. Your own
-texts may hold placeholders of other plugins, which
+texts are shown as written, without the prefix of `[style]`, and may hold placeholders of other plugins, which
 [soulshale-placeholders](https://github.com/MobilGame06/soulshale-placeholders) and others fill in
 per player:
 
@@ -97,6 +107,21 @@ per player:
 [messages]
 warning = "<gold>Items are swept in <red>{seconds}</red> seconds, %player_name%!"
 ```
+
+## `[style]`
+
+The look of the translated messages. Colours are names such as `"gray"` or `"#rrggbb"`; anything
+else rejects the file.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `prefix` | `"Sweep"` | The name before chat lines, `""` for none. |
+| `accent` | `"#5fd38d"` | The prefix and the commands in the help. |
+| `text` | `"gray"` | Messages. |
+| `value` | `"white"` | Numbers, times and world names. |
+| `error` | `"#ff6b6b"` | Refusals and problems. |
+
+The boss bar itself is green and turns red for the last 10 seconds.
 
 ## `[worlds.<name>]`
 

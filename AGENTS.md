@@ -27,7 +27,8 @@ with examples.
 | `src/config.rs` | Typed settings with defaults and `config-version`, the rules of a world |
 | `src/logic/` | Rules without SDK calls, unit-tested; knows none of the other parts |
 | `src/facts.rs` | Saved entity data to the facts the rules look at |
-| `src/sweep/` | Countdowns, finding and removing entities, chat notices |
+| `src/sweep/` | Countdowns, finding and removing entities, warnings and boss bars |
+| `src/messages.rs`, `src/lang.rs` | The look of texts, translations an installation lacks |
 | `src/commands/`, `src/events/` | `/soulsweep` and what the plugin listens to |
 | `src/storage.rs` | The only module that reads files |
 | `src/placeholders.rs` | The placeholder API |

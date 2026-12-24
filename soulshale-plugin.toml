@@ -1,6 +1,6 @@
 #:schema https://soulshale.org/schemas/soulshale-plugin-1.json
 format = 1
 name = "SoulSweep"
-description = "Removes dropped items on a timer with a warning in chat and can limit crowded mobs, while named and tamed animals stay safe."
+description = "Removes dropped items on a timer after a countdown and can limit crowded mobs, while named and tamed animals stay safe."
 image = "docs/images/icon.png"
 category = "utilities"

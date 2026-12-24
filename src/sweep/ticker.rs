@@ -8,10 +8,11 @@ use std::sync::atomic::Ordering;
 use soulshale_plugin::abi::Str;
 use soulshale_plugin::prelude::*;
 
-use super::notify::{self, Notice};
-use super::plan;
+use super::notify::{self, Notice, Place};
+use super::{bars, plan};
 use crate::config::Rules;
-use crate::logic::timer::{Countdown, Due};
+use crate::logic::timer::Countdown;
+use crate::logic::warning::{self, Show};
 use crate::state::{State, Timers, rules_of};
 
 const SECOND: u64 = 20;
@@ -31,33 +32,59 @@ fn second(state: &Arc<State>) -> Result<()> {
         .map(|world| (world, rules_of(&settings, world)))
         .collect();
     let limit_interval = settings.limits.interval_seconds;
-    let due = state.with_timers(|timers| tick(timers, &worlds, limit_interval));
-    for (delay, (world, sweep, limits)) in (0u64..).zip(due) {
+    let steps = state.with_timers(|timers| tick(timers, &worlds, limit_interval));
+    drop(state.take_bars_of_other(|world| worlds.iter().any(|(w, _)| *w == world)));
+    let display = settings.sweep.warning_display;
+    for (delay, (step, (_, rules))) in (0u64..).zip(steps.into_iter().zip(&worlds)) {
+        let show = match step.left {
+            Some(left) => warning::show(display, &rules.warnings, left),
+            None => Show::Nothing,
+        };
+        if !matches!(show, Show::Bar { .. }) {
+            drop(state.take_bars(step.world));
+        }
         // A world that cannot be started, for example while it unloads, does not stop the others.
-        if let Err(e) = start_due(state, world, delay * STAGGER, sweep, limits) {
-            soulshale_plugin::warn!("could not start in {}: {e}", name(world));
+        if let Err(e) = start_due(state, &step, delay * STAGGER, show) {
+            soulshale_plugin::warn!("could not start in {}: {e}", name(step.world));
         }
     }
     Ok(())
 }
 
-fn start_due(state: &Arc<State>, world: World, delay: u64, sweep: Due, limits: Due) -> Result<()> {
-    match sweep {
-        Due::Warning(seconds) => {
-            let state = Arc::clone(state);
-            scheduler::run_on(Owner::World(world.0), 0, move |ctx| {
-                notify::world(ctx, &state, world, Notice::Warning(seconds))
-            })?;
-        }
-        Due::Now => {
-            plan::sweep(state, world, delay, announce(state, true))?;
-        }
-        Due::Nothing => {}
+fn start_due(state: &Arc<State>, step: &Step, delay: u64, show: Show) -> Result<()> {
+    let world = step.world;
+    if show != Show::Nothing {
+        let state = Arc::clone(state);
+        scheduler::run_on(Owner::World(world.0), 0, move |ctx| {
+            warn(ctx, &state, world, show)
+        })?;
     }
-    if limits == Due::Now {
+    if step.sweep {
+        plan::sweep(state, world, delay, announce(state, true, None))?;
+    }
+    if step.limits {
         plan::limits(state, world, delay, report_limits(true))?;
     }
     Ok(())
+}
+
+fn warn(ctx: &Ctx<'_>, state: &Arc<State>, world: World, show: Show) -> Result<()> {
+    let (seconds, place) = match show {
+        Show::Bar { left, window } => return bars::update(ctx, state, world, left, window),
+        Show::Chat(seconds) => (seconds, Place::Chat),
+        Show::Actionbar(seconds) => (seconds, Place::Actionbar),
+        Show::Nothing => return Ok(()),
+    };
+    notify::world(ctx, state, world, Notice::Warning(seconds), place, None)
+}
+
+/// What one second brought for a world.
+struct Step {
+    world: World,
+    sweep: bool,
+    limits: bool,
+    /// Seconds to the next timed sweep; `None` in the second of a sweep and without a timer.
+    left: Option<u64>,
 }
 
 /// Counts every world down by one second and forgets the worlds that are gone.
@@ -65,7 +92,7 @@ fn tick(
     timers: &mut HashMap<World, Timers>,
     worlds: &[(World, Rules)],
     limit_interval: u64,
-) -> Vec<(World, Due, Due)> {
+) -> Vec<Step> {
     timers.retain(|world, _| worlds.iter().any(|(w, _)| w == world));
     worlds
         .iter()
@@ -76,24 +103,21 @@ fn tick(
                 limits: Countdown::new(limit_interval),
             });
             timer.sweeps = rules.sweep;
-            let sweep = if rules.sweep {
-                timer.sweep.tick(rules.interval, &rules.warnings)
-            } else {
-                Due::Nothing
-            };
-            let limits = if rules.limits {
-                timer.limits.tick(limit_interval, &[])
-            } else {
-                Due::Nothing
-            };
-            (*world, sweep, limits)
+            let sweep = rules.sweep && timer.sweep.tick(rules.interval);
+            let limits = rules.limits && timer.limits.tick(limit_interval);
+            Step {
+                world: *world,
+                sweep,
+                limits,
+                left: (rules.sweep && !sweep).then(|| timer.sweep.remaining()),
+            }
         })
         .collect()
 }
 
 /// What happens after a timed sweep, and after one by command. A command's answer says it
 /// already, so only timed work is logged.
-pub fn announce(state: &Arc<State>, log: bool) -> super::job::Finish {
+pub fn announce(state: &Arc<State>, log: bool, skip: Option<Uuid>) -> super::job::Finish {
     let state = Arc::clone(state);
     Box::new(move |ctx, world, tally| {
         if tally.stacks == 0 {
@@ -113,7 +137,8 @@ pub fn announce(state: &Arc<State>, log: bool) -> super::job::Finish {
             );
         }
         if state.settings().sweep.announce_result {
-            notify::world(ctx, &state, world, Notice::Result(tally.items))?;
+            let notice = Notice::Result(tally.items);
+            notify::world(ctx, &state, world, notice, Place::Chat, skip)?;
         }
         Ok(())
     })

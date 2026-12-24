@@ -2,12 +2,14 @@
 
 use std::sync::Arc;
 
+use soulshale_plugin::Invocation;
 use soulshale_plugin::prelude::*;
-use soulshale_plugin::{Invocation, TextColor};
 
 use super::{answer, asker};
 use crate::SoulSweep;
 use crate::config::Settings;
+use crate::logic::text::{Arg, summary};
+use crate::messages::Tone;
 use crate::state::check_names;
 use crate::storage;
 
@@ -20,26 +22,15 @@ pub fn reload(plugin: &SoulSweep, inv: &Invocation<'_>) -> Result<i32> {
         Ok(settings) => {
             crate::warn_about(&settings);
             state.set_settings(settings);
-            answer(
-                asker,
-                "soulsweep.reload.done",
-                "config.toml loaded",
-                &[],
-                TextColor::GREEN,
-            );
+            answer(&state, asker, "soulsweep.reload.done", &[], Tone::Normal);
         }
         Err(problem) => {
             soulshale_plugin::warn!(
                 "config.toml is rejected, nothing is removed until it is fixed: {problem}"
             );
             state.set_settings(Settings::disabled());
-            answer(
-                asker,
-                "soulsweep.reload.failed",
-                "config.toml was not loaded, nothing is removed until it is fixed: %s",
-                &[problem],
-                TextColor::RED,
-            );
+            let args = [Arg::Value(summary(&problem))];
+            answer(&state, asker, "soulsweep.reload.failed", &args, Tone::Error);
         }
     })?;
     Ok(1)

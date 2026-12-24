@@ -10,8 +10,15 @@ config-version = 1
 enabled = true
 # Seconds between two sweeps of a world (10 or more).
 interval-seconds = 600
-# Seconds before a sweep at which the players of the world are warned in chat.
+# Seconds before a sweep at which the players of the world are warned; [] for no warnings.
 warning-seconds = [60, 30, 10, 5, 4, 3, 2, 1]
+# Where the warnings show:
+# "bossbar": one bar that runs down, from the first warning on and for 60 seconds at most.
+#            Warnings further ahead are told in chat.
+# "actionbar": above the hotbar, at each warning.
+# "chat": a chat line at each warning.
+# "off": no warnings.
+warning-display = "bossbar"
 # Tell the players of a world how much a sweep removed.
 announce-result = true
 # Items that have lain for less than this many seconds are left alone.
@@ -86,6 +93,15 @@ items-per-chunk = 0
 # translated texts of lang/. `{seconds}` is the time left, `{items}` the number of items.
 warning = ""
 result = ""
+
+[style]
+# The look of the translated messages. Colours are names such as "gray" or "#rrggbb".
+# The name before chat lines; "" for none.
+prefix = "Sweep"
+accent = "#5fd38d"
+text = "gray"
+value = "white"
+error = "#ff6b6b"
 
 # Settings of a single world, by its name (`world`, `world_nether`) or dimension
 # (`minecraft:the_end`). Everything left out is taken from above. `sweep = false` and

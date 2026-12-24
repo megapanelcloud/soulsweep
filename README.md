@@ -4,10 +4,10 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-Clear lag for [Soulshale](https://soulshale.org) servers: removes dropped items on a timer with a
-warning in chat and can limit crowded mobs and items, while named and tamed animals stay safe.
+Clear lag for [Soulshale](https://soulshale.org) servers: removes dropped items on a timer after a
+countdown and can limit crowded mobs and items, while named and tamed animals stay safe.
 
-![Dropped items, a named wolf and a named pig, and two warnings in chat](docs/images/sweep-warning.png)
+![Dropped items, a named wolf, a named pig and a boss bar counting down](docs/images/sweep-warning.png)
 
 ![The same place afterwards: the items are gone, both animals are still there](docs/images/sweep-done.png)
 
@@ -19,7 +19,8 @@ warning in chat and can limit crowded mobs and items, while named and tamed anim
 
 ## Features
 
-- Removes dropped items in every world on a timer and warns the players of that world first.
+- Removes dropped items in every world on a timer, with a countdown for the players of that world
+  in a boss bar, above the hotbar or in chat.
 - Removes at once with `/soulsweep now`.
 - Can limit the item stacks in one chunk and the mob types you choose; both are off until you
   set them.
@@ -27,6 +28,7 @@ warning in chat and can limit crowded mobs and items, while named and tamed anim
 - Its own settings for every world.
 - Works on each world's own thread, a few entities per tick.
 - Texts in English and German, or your own with placeholders.
+- A clickable help with `/soulsweep`.
 
 SoulSweep leaves to Soulshale what it already does: finding the cause of lag (`/soulshale lag`),
 activation range and merging of items.
@@ -38,12 +40,13 @@ activation range and merging of items.
    server's `plugins/` folder.
 2. Restart the server. The settings appear in `plugins/soulsweep/config.toml`.
 
-Version 0.1.2 needs Soulshale `0.1.0-beta.37` or newer and was tested on `0.1.0-beta.38`
+Version 0.2.0 needs Soulshale `0.1.0-beta.37` or newer and was tested on `0.1.0-beta.38`
 (Minecraft 26.4.1). The released package holds a library for Linux on x86_64; for other systems,
 build it from source.
 
 Updating from an older version: your `config.toml` stays as it is, including its limits and its
-`keep-items` list. To get the defaults of a new file:
+`keep-items` list. From 0.2.0 on the warnings show in a boss bar; `warning-display = "chat"` under
+`[sweep]` brings the chat lines back. To get the removal defaults of a new file from 0.1.1 or older:
 
 - add `"minecraft:writable_book"` and `"minecraft:player_head"` to `keep-items`
 - set `items-per-chunk = 0`
@@ -94,6 +97,7 @@ The settings `keep-death-drops`, `keep-named-items`, `keep-enchanted-items`,
 
 | Command | What it does | Permission | Default |
 |---|---|---|---|
+| `/soulsweep`, `/soulsweep help` | The commands you may use; a click types one | none | everyone |
 | `/soulsweep status` | When each world is swept next, and what was removed | `soulsweep.command.status` | everyone |
 | `/soulsweep now` | Removes dropped items in every world at once | `soulsweep.command.now` | operators |
 | `/soulsweep limits` | Checks the limits at once | `soulsweep.command.limits` | operators |
@@ -101,9 +105,11 @@ The settings `keep-death-drops`, `keep-named-items`, `keep-enchanted-items`,
 
 The console may run all of them.
 
+![The clickable help of SoulSweep in chat](docs/images/help.png)
+
 ## Configuration
 
-By default items are swept every 10 minutes, with warnings 60, 30, 10 and 5 to 1 seconds before.
+By default items are swept every 10 minutes; a boss bar counts down the last 60 seconds.
 **The limits per chunk are off**, for items and for mobs: set `items-per-chunk`, or uncomment the
 examples under `[limits.mobs]`. Limits you set are checked every 30 seconds. Every key, the settings of single worlds and the
 defaults are described in
