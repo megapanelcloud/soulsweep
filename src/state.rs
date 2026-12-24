@@ -4,9 +4,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
-use soulshale_plugin::{Key, Result, World};
+use soulshale_plugin::{Key, Result, World, registry_entries};
 
-use crate::config::{Rules, Settings};
+use crate::config::{Rules, Settings, WorldSettings};
 use crate::logic::timer::Countdown;
 use crate::logic::worlds::bukkit_dimension;
 
@@ -110,12 +110,24 @@ pub fn find_world(name: &str) -> Option<World> {
     })
 }
 
-/// The rules of a world: its own table is found by any name the server knows it by.
+/// The rules of a world: its own tables are found by any name the server knows it by.
 pub fn rules_of(settings: &Settings, world: World) -> Rules {
     let own = settings
         .worlds
         .iter()
-        .find(|(name, _)| find_world(name) == Some(world))
+        .filter(|(name, _)| find_world(name) == Some(world))
         .map(|(_, own)| own);
-    settings.rules(own)
+    settings.rules(Some(&WorldSettings::combine(own)))
+}
+
+/// Checks the item and mob names against the server's registries, which answer only once the
+/// plugin is being enabled.
+pub fn check_names(settings: &Settings) -> std::result::Result<(), String> {
+    let entries = |registry: &str| {
+        registry_entries(registry).map_err(|e| format!("could not list {registry}: {e}"))
+    };
+    settings.check_names(
+        &entries("minecraft:item")?,
+        &entries("minecraft:entity_type")?,
+    )
 }

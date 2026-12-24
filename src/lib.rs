@@ -18,13 +18,14 @@ mod state;
 mod storage;
 mod sweep;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use soulshale_plugin::prelude::*;
 use soulshale_plugin::{Concurrent, ConcurrentPlugin};
 
 use crate::config::Settings;
-use crate::state::{State, find_world};
+use crate::state::{State, check_names, find_world};
 
 pub struct SoulSweep {
     state: Arc<State>,
@@ -32,15 +33,12 @@ pub struct SoulSweep {
 
 impl ConcurrentPlugin for SoulSweep {
     fn load(load: &mut Load<Self, Concurrent>) -> Result<Self> {
-        // Writes the default file on the first start.
-        load.config(config::DEFAULTS)?;
-        let settings = storage::read_config().unwrap_or_else(|problem| {
-            soulshale_plugin::error!(
-                "config.toml cannot be read, nothing is removed until it is fixed and \
-                 /soulsweep reload is run: {problem}"
-            );
-            Settings::disabled()
-        });
+        // Writes the default file on the first start. A file the server cannot parse must not
+        // keep the plugin from loading, or `/soulsweep reload` could not read the fixed one.
+        if let Err(e) = load.config(config::DEFAULTS) {
+            soulshale_plugin::debug!("config: {e}");
+        }
+        let settings = storage::read_config().unwrap_or_else(|problem| rejected(&problem));
         events::register(load)?;
         commands::register(load)?;
         let state = Arc::new(State::new(settings)?);
@@ -48,23 +46,43 @@ impl ConcurrentPlugin for SoulSweep {
     }
 
     fn enable(&self, _: &Ctx<'_>) -> Result<()> {
+        if let Err(problem) = check_names(&self.state.settings()) {
+            self.state.set_settings(rejected(&problem));
+        }
         warn_about(&self.state.settings());
         placeholders::register(&self.state)?;
         sweep::ticker::start(&self.state)
     }
 }
 
+/// Says what is wrong and stands in with settings that remove nothing.
+fn rejected(problem: &str) -> Settings {
+    soulshale_plugin::error!(
+        "config.toml is rejected, nothing is removed until it is fixed and /soulsweep reload \
+         is run: {problem}"
+    );
+    Settings::disabled()
+}
+
 /// Parts of a readable config that have no effect.
 fn warn_about(settings: &Settings) {
+    let mut tables = HashMap::new();
     for name in settings.worlds.keys() {
-        if find_world(name).is_none() {
+        let Some(world) = find_world(name) else {
             soulshale_plugin::warn!("config.toml: no loaded world is called `{name}`");
+            continue;
+        };
+        if let Some(first) = tables.insert(world, name) {
+            soulshale_plugin::warn!(
+                "config.toml: `{first}` and `{name}` are the same world. Both tables apply, \
+                 and where they differ the value that removes less wins"
+            );
         }
     }
     let ignored = settings.ignored_types();
     if !ignored.is_empty() {
         soulshale_plugin::warn!(
-            "config.toml: these have no mob limit and are left alone: {}",
+            "config.toml: these are never limited: {}",
             ignored.join(", ")
         );
     }

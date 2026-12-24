@@ -13,6 +13,7 @@ pub fn chunk_of(x: f64, z: f64) -> Chunk {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Crowd<K, I> {
     pub kind: K,
+    pub chunk: Chunk,
     /// All of the kind in the chunk, in the order they were seen.
     pub members: Vec<I>,
     /// How many of them are too many.
@@ -32,10 +33,11 @@ pub fn crowds<K: Ord + Copy, I>(
     }
     groups
         .into_iter()
-        .filter_map(|((_, kind), members)| {
+        .filter_map(|((chunk, kind), members)| {
             let excess = members.len().saturating_sub(limit(kind));
             (excess > 0).then_some(Crowd {
                 kind,
+                chunk,
                 members,
                 excess,
             })
@@ -74,6 +76,7 @@ mod tests {
             found,
             [Crowd {
                 kind: "cow",
+                chunk: (0, 0),
                 members: vec![1, 2, 3],
                 excess: 2
             }]

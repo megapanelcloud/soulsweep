@@ -46,9 +46,7 @@ pub fn sweep(plugin: &SoulSweep, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i3
             );
             announce(ctx, world, tally)
         });
-        if !plan::sweep(state, world, delay, finish)? {
-            busy(asker, world);
-        }
+        report_start(asker, world, plan::sweep(state, world, delay, finish));
     }
     Ok(1)
 }
@@ -81,9 +79,7 @@ pub fn limits(plugin: &SoulSweep, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i
             );
             report(ctx, world, tally)
         });
-        if !plan::limits(state, world, delay, finish)? {
-            busy(asker, world);
-        }
+        report_start(asker, world, plan::limits(state, world, delay, finish));
     }
     Ok(1)
 }
@@ -92,10 +88,19 @@ fn unreadable(asker: Option<Uuid>) {
     answer(
         asker,
         "soulsweep.unreadable",
-        "Nothing is removed while config.toml cannot be read; fix it and run /soulsweep reload",
+        "Nothing is removed while config.toml is rejected. Fix it and run /soulsweep reload.",
         &[],
         TextColor::RED,
     );
+}
+
+/// A world that cannot be started, for example while it unloads, does not stop the others.
+fn report_start(asker: Option<Uuid>, world: World, started: Result<bool>) {
+    match started {
+        Ok(true) => {}
+        Ok(false) => busy(asker, world),
+        Err(e) => soulshale_plugin::warn!("could not start in {}: {e}", world_name(world)),
+    }
 }
 
 fn busy(asker: Option<Uuid>, world: World) {

@@ -2,7 +2,7 @@
 
 use soulshale_plugin::nbt::{Compound, Nbt};
 
-use crate::logic::protect::{Item, Mob};
+use crate::logic::protect::{Item, Mob, spawn_gear};
 
 pub fn item(data: &Compound) -> Option<Item> {
     let stack = data.get("Item")?.as_compound()?;
@@ -16,13 +16,17 @@ pub fn item(data: &Compound) -> Option<Item> {
             .unwrap_or(1),
         age: number(data, "Age").and_then(to_i32).unwrap_or(0),
         pickup_delay: number(data, "PickupDelay").and_then(to_i32).unwrap_or(0),
-        named: has("minecraft:custom_name"),
+        // Plugin items often carry their name or their identity in these.
+        named: has("minecraft:custom_name")
+            || has("minecraft:item_name")
+            || has("minecraft:custom_data"),
         enchanted: has("minecraft:enchantments") || has("minecraft:stored_enchantments"),
     })
 }
 
-/// `mounted` is asked of the server: the saved data does not name what an entity rides.
-pub fn mob(data: &Compound, mounted: bool) -> Mob {
+/// `mounted` is asked of the server: the saved data does not name what an entity rides, nor
+/// the players on it. `kind` is the entity type.
+pub fn mob(data: &Compound, kind: &str, mounted: bool) -> Mob {
     let flag = |name: &str| data.get(name).and_then(Nbt::as_bool).unwrap_or(false);
     // A saddle, or armour, a carpet or a harness on the body.
     let geared = compound(data, "equipment")
@@ -45,10 +49,32 @@ pub fn mob(data: &Compound, mounted: bool) -> Mob {
         persistent: flag("PersistenceRequired")
             || flag("FromBucket")
             || number(data, "ConversionTime").is_some_and(|t| t > 0),
-        carrying: geared || filled("Inventory") || flag("ChestedHorse"),
+        // Chest and hopper minecarts and chest boats hold items or still have their loot, and
+        // endermen hold blocks.
+        carrying: geared
+            || holds_something(data, kind)
+            || filled("Inventory")
+            || filled("Items")
+            || data.get("LootTable").is_some()
+            || data.get("carriedBlockState").is_some()
+            || flag("ChestedHorse"),
         employed: employed(data),
         staged: flag("NoAI") || flag("Invulnerable"),
     }
+}
+
+/// An item in a hand, other than a plain weapon the mob spawned with.
+fn holds_something(data: &Compound, kind: &str) -> bool {
+    let Some(equipment) = compound(data, "equipment") else {
+        return false;
+    };
+    ["mainhand", "offhand"]
+        .iter()
+        .filter_map(|hand| compound(equipment, hand))
+        .any(|stack| {
+            let id = stack.get("id").and_then(Nbt::as_str).unwrap_or_default();
+            stack.get("components").is_some() || !spawn_gear(kind, id)
+        })
 }
 
 fn employed(data: &Compound) -> bool {
@@ -106,7 +132,10 @@ mod tests {
 
     #[test]
     fn reads_what_binds_a_mob_to_a_player() {
-        assert_eq!(mob(&Compound::new(), false), Mob::default());
+        assert_eq!(
+            mob(&Compound::new(), "minecraft:cow", false),
+            Mob::default()
+        );
         let plain = Compound::new()
             .with("PersistenceRequired", false)
             .with("Inventory", Nbt::List(Vec::new()))
@@ -116,12 +145,12 @@ mod tests {
             )
             .with("Xp", Nbt::Int(0))
             .with("Trusted", Nbt::List(Vec::new()));
-        assert!(!mob(&plain, false).stays());
+        assert!(!mob(&plain, "minecraft:cow", false).stays());
         let farmer = Compound::new().with("profession", "minecraft:farmer");
         let villager = plain.clone().with("VillagerData", farmer);
-        assert!(mob(&villager, false).stays());
+        assert!(mob(&villager, "minecraft:villager", false).stays());
         let zombie = villager.with("ConversionTime", Nbt::Int(-1));
-        assert!(!mob(&zombie, false).stays());
+        assert!(!mob(&zombie, "minecraft:zombie_villager", false).stays());
         let kept = [
             ("CustomName", Nbt::String("Bob".to_owned())),
             ("Owner", Nbt::IntArray(vec![1, 2, 3, 4])),
@@ -144,10 +173,42 @@ mod tests {
         ];
         for (name, value) in kept {
             assert!(
-                mob(&plain.clone().with(name, value), false).stays(),
+                mob(&plain.clone().with(name, value), "minecraft:cow", false).stays(),
                 "{name}"
             );
         }
-        assert!(mob(&plain, true).stays());
+        assert!(mob(&plain, "minecraft:cow", true).stays());
+    }
+
+    #[test]
+    fn carried_things_are_more_than_spawn_weapons() {
+        let held = |item: &str| {
+            let stack = Compound::new().with("id", item);
+            Compound::new().with("equipment", Compound::new().with("mainhand", stack))
+        };
+        let bow = held("minecraft:bow");
+        assert!(!mob(&bow, "minecraft:skeleton", false).stays());
+        assert!(mob(&bow, "minecraft:allay", false).stays());
+        assert!(mob(&held("minecraft:diamond"), "minecraft:skeleton", false).stays());
+        let marked = Compound::new()
+            .with("id", "minecraft:bow")
+            .with("components", Compound::new());
+        let marked = Compound::new().with("equipment", Compound::new().with("offhand", marked));
+        assert!(mob(&marked, "minecraft:skeleton", false).stays());
+        let cart = Compound::new().with("Items", Nbt::List(vec![Nbt::Byte(1)]));
+        assert!(mob(&cart, "minecraft:chest_minecart", false).stays());
+        let enderman = Compound::new().with("carriedBlockState", Compound::new());
+        assert!(mob(&enderman, "minecraft:enderman", false).stays());
+    }
+
+    #[test]
+    fn item_names_and_custom_data_count_as_names() {
+        for component in ["minecraft:item_name", "minecraft:custom_data"] {
+            let stack = Compound::new()
+                .with("id", "minecraft:tripwire_hook")
+                .with("components", Compound::new().with(component, "x"));
+            let data = Compound::new().with("Item", stack);
+            assert!(item(&data).is_some_and(|i| i.named), "{component}");
+        }
     }
 }

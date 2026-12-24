@@ -74,6 +74,7 @@ fn start(
             finish,
             busy,
             errors: BTreeMap::new(),
+            removed_mobs: BTreeMap::new(),
         };
         job.run(ctx)
     })?;
@@ -86,14 +87,14 @@ fn crowded(
     item: Key,
     rules: &Rules,
 ) -> Result<Vec<Group<Target, Uuid>>> {
-    let mut caps: BTreeMap<u32, (Target, usize)> = BTreeMap::new();
+    let mut caps: BTreeMap<u32, usize> = BTreeMap::new();
     if rules.items_per_chunk > 0 {
-        caps.insert(item.raw(), (Target::Items, rules.items_per_chunk));
+        caps.insert(item.raw(), rules.items_per_chunk);
     }
     for (name, limit) in &rules.mobs {
         // A name the server does not know has no entities.
         if let Ok(kind) = Key::of(name) {
-            caps.insert(kind.raw(), (Target::Mobs, *limit));
+            caps.insert(kind.raw(), *limit);
         }
     }
     if caps.is_empty() {
@@ -106,15 +107,20 @@ fn crowded(
             (e.uuid, e.kind, chunk)
         })
         .collect();
-    let crowds = limits::crowds(seen, |kind| caps.get(&kind).map_or(0, |c| c.1));
+    let crowds = limits::crowds(seen, |kind| caps.get(&kind).copied().unwrap_or(0));
     Ok(crowds
         .into_iter()
-        .filter_map(|crowd| {
-            Some(Group {
-                kind: caps.get(&crowd.kind)?.0,
-                members: crowd.members,
-                quota: crowd.excess,
-            })
+        .map(|crowd| Group {
+            kind: if crowd.kind == item.raw() {
+                Target::Items
+            } else {
+                Target::Mobs {
+                    kind: Key::from_raw(crowd.kind),
+                    chunk: crowd.chunk,
+                }
+            },
+            members: crowd.members,
+            quota: crowd.excess,
         })
         .collect())
 }

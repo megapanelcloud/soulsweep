@@ -3,7 +3,7 @@
   "soulsweep.warning_one": "[SoulSweep] Herumliegende Items werden in 1 Sekunde entfernt.",
   "soulsweep.result": "[SoulSweep] %s herumliegende Items entfernt.",
   "soulsweep.result_one": "[SoulSweep] 1 herumliegendes Item entfernt.",
-  "soulsweep.unreadable": "Solange config.toml nicht lesbar ist, wird nichts entfernt. Korrigieren und /soulsweep reload ausführen.",
+  "soulsweep.unreadable": "Solange config.toml abgelehnt wird, wird nichts entfernt. Korrigieren und /soulsweep reload ausführen.",
   "soulsweep.busy": "%s wird bereits aufgeräumt.",
   "soulsweep.now.done": "%s: %s Items in %s Stapeln entfernt.",
   "soulsweep.limits.done": "%s: %s Mobs und %s Items über den Grenzen entfernt.",
@@ -11,5 +11,5 @@
   "soulsweep.status.off": "%s: kein Aufräumen nach Zeit",
   "soulsweep.status.total": "Seit dem Serverstart entfernt: %s Items, %s Mobs",
   "soulsweep.reload.done": "config.toml geladen.",
-  "soulsweep.reload.failed": "config.toml wurde nicht geladen, die Einstellungen bleiben: %s"
+  "soulsweep.reload.failed": "config.toml wurde nicht geladen, bis zur Korrektur wird nichts entfernt: %s"
 }

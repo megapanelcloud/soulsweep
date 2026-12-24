@@ -39,6 +39,21 @@ impl Item {
     }
 }
 
+/// Whether this is the weapon a kind of mob spawns with, which nobody gave it.
+pub fn spawn_gear(kind: &str, item: &str) -> bool {
+    let plain = |name| str::strip_prefix(name, "minecraft:").unwrap_or(name);
+    matches!(
+        (plain(kind), plain(item)),
+        ("skeleton" | "stray" | "bogged" | "parched", "bow")
+            | ("wither_skeleton", "stone_sword")
+            | ("pillager", "crossbow")
+            | ("vindicator", "iron_axe")
+            | ("piglin", "golden_sword" | "golden_spear" | "crossbow")
+            | ("piglin_brute", "golden_axe")
+            | ("zombified_piglin", "golden_sword" | "golden_spear")
+    )
+}
+
 /// A mob as far as the rules look at it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Mob {
@@ -50,7 +65,7 @@ pub struct Mob {
     /// Set never to despawn: it picked something up, came out of a bucket, or was kept by a
     /// command or plugin.
     pub persistent: bool,
-    /// Wears a saddle or a chest, or carries something in an inventory of its own.
+    /// Wears a saddle or a chest, holds a block or an item, or has items inside.
     pub carrying: bool,
     /// A villager with a job or trading experience.
     pub employed: bool,

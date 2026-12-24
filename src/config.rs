@@ -123,36 +123,12 @@ impl Default for Sweep {
 
 impl Default for Limits {
     fn default() -> Limits {
-        let groups: [(usize, &[&str]); 3] = [
-            (
-                50,
-                &["chicken", "cow", "mooshroom", "pig", "rabbit", "sheep"],
-            ),
-            (30, &["squid", "glow_squid", "bat"]),
-            (
-                40,
-                &[
-                    "creeper",
-                    "drowned",
-                    "enderman",
-                    "skeleton",
-                    "slime",
-                    "magma_cube",
-                    "spider",
-                    "zombie",
-                    "zombified_piglin",
-                ],
-            ),
-        ];
-        let mobs = groups
-            .iter()
-            .flat_map(|(limit, names)| names.iter().map(|n| (pattern::qualified(n), *limit)))
-            .collect();
+        // No mob limits: they also remove bred animals and what farms collect.
         Limits {
             enabled: true,
             interval_seconds: 30,
             items_per_chunk: 200,
-            mobs,
+            mobs: BTreeMap::new(),
         }
     }
 }
@@ -206,6 +182,37 @@ impl Settings {
             ));
         }
         Ok(())
+    }
+
+    /// Every item pattern and mob name has to mean something on this server: a typo would
+    /// otherwise remove what the admin meant to keep.
+    pub fn check_names(&self, items: &[String], entities: &[String]) -> Result<(), String> {
+        let own_keep = self.worlds.values().flat_map(|w| &w.keep_items);
+        let mut problems: Vec<String> = self
+            .sweep
+            .keep_items
+            .iter()
+            .chain(own_keep)
+            .filter(|name| {
+                let pattern = pattern::qualified(name);
+                !items.iter().any(|item| pattern::matches(&pattern, item))
+            })
+            .map(|name| format!("keep-items: no item matches `{name}`"))
+            .collect();
+        let own_mobs = self.worlds.values().flat_map(|w| w.mobs.keys());
+        let unknown = self
+            .limits
+            .mobs
+            .keys()
+            .chain(own_mobs)
+            .filter(|name| !entities.contains(&pattern::qualified(name)))
+            .map(|name| format!("mobs: no entity type is called `{name}`"));
+        problems.extend(unknown);
+        if problems.is_empty() {
+            Ok(())
+        } else {
+            Err(problems.join("; "))
+        }
     }
 
     /// The rules of a world with these own settings (`None`: it has none).
@@ -264,11 +271,73 @@ impl Settings {
     }
 }
 
-/// Players are no mobs, armour stands hold players' things, items have a limit of their own.
+impl WorldSettings {
+    /// Several tables of one world as one. Where they differ, the value that removes less wins.
+    pub fn combine<'a>(tables: impl IntoIterator<Item = &'a WorldSettings>) -> WorldSettings {
+        let mut all = WorldSettings::default();
+        for table in tables {
+            all.sweep = forbidding(all.sweep, table.sweep);
+            all.limits = forbidding(all.limits, table.limits);
+            all.interval_seconds = all.interval_seconds.max(table.interval_seconds);
+            if let Some(warnings) = &table.warning_seconds {
+                let merged = all.warning_seconds.get_or_insert_default();
+                merged.extend(warnings);
+                merged.sort_unstable_by(|a, b| b.cmp(a));
+                merged.dedup();
+            }
+            all.keep_items.extend(table.keep_items.iter().cloned());
+            if let Some(limit) = table.items_per_chunk {
+                let other = all.items_per_chunk.unwrap_or(limit);
+                all.items_per_chunk = Some(higher(other, limit));
+            }
+            for (name, &limit) in &table.mobs {
+                let entry = all.mobs.entry(pattern::qualified(name)).or_insert(limit);
+                *entry = higher(*entry, limit);
+            }
+        }
+        all
+    }
+}
+
+/// `false` of either wins.
+fn forbidding(a: Option<bool>, b: Option<bool>) -> Option<bool> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a && b),
+        _ => a.or(b),
+    }
+}
+
+/// The more lenient of two limits, where 0 is no limit at all.
+fn higher(a: usize, b: usize) -> usize {
+    if a == 0 || b == 0 { 0 } else { a.max(b) }
+}
+
+/// Players are no mobs and items have a limit of their own. Decorations, stands and thrown
+/// tridents hold players' things, bosses and special minecarts are not to be lost.
 fn can_limit(name: &str) -> bool {
+    let name = name.strip_prefix("minecraft:").unwrap_or(name);
     !matches!(
         name,
-        "minecraft:player" | "minecraft:armor_stand" | "minecraft:item"
+        "player"
+            | "item"
+            | "armor_stand"
+            | "item_frame"
+            | "glow_item_frame"
+            | "painting"
+            | "leash_knot"
+            | "item_display"
+            | "block_display"
+            | "text_display"
+            | "interaction"
+            | "marker"
+            | "mannequin"
+            | "wither"
+            | "ender_dragon"
+            | "elder_guardian"
+            | "warden"
+            | "trident"
+            | "command_block_minecart"
+            | "spawner_minecart"
     )
 }
 
@@ -331,6 +400,68 @@ mod tests {
         assert_eq!(rules.mobs.get("minecraft:cow"), None);
         assert_eq!(rules.mobs.get("minecraft:armor_stand"), None);
         assert_eq!(settings.ignored_types(), ["minecraft:armor_stand"]);
-        assert_eq!(settings.rules(None).mobs.get("minecraft:cow"), Some(&50));
+    }
+
+    #[test]
+    fn mobs_are_only_limited_when_asked_for() {
+        assert!(Settings::default().rules(None).mobs.is_empty());
+        // A file written by 0.1.0 keeps the limits it lists, without what is never limited now.
+        let settings = Settings::parse(
+            "[limits.mobs]\n\"minecraft:cow\" = 50\n\"painting\" = 1\n\"wither\" = 1",
+        )
+        .unwrap();
+        let mobs = settings.rules(None).mobs;
+        assert_eq!(mobs.keys().collect::<Vec<_>>(), ["minecraft:cow"]);
+        assert_eq!(
+            settings.ignored_types(),
+            ["minecraft:painting", "minecraft:wither"]
+        );
+    }
+
+    #[test]
+    fn unknown_names_are_errors() {
+        let items = ["minecraft:diamond_axe".to_owned()];
+        let entities = ["minecraft:sheep".to_owned()];
+        let check = |text: &str| {
+            let mut settings = Settings::parse(text).unwrap();
+            if !text.contains("keep-items") {
+                settings.sweep.keep_items.clear();
+            }
+            settings.check_names(&items, &entities)
+        };
+        assert_eq!(
+            check("[sweep]\nkeep-items = [\"Diamond_Axe\", \"*_axe\"]"),
+            Ok(())
+        );
+        assert_eq!(check("[limits.mobs]\nsheep = 0"), Ok(()));
+        for (text, wrong) in [
+            ("[sweep]\nkeep-items = [\"diamond_ax\"]", "diamond_ax"),
+            ("[sweep]\nkeep-items = [\"*_sword\"]", "*_sword"),
+            ("[worlds.w]\nkeep-items = [\"stik\"]", "stik"),
+            ("[limits.mobs]\n\"minecraft:cheep\" = 3", "minecraft:cheep"),
+            ("[worlds.w]\nmobs = { cheap = 3 }", "cheap"),
+        ] {
+            let problem = check(text).unwrap_err();
+            assert!(problem.contains(&format!("`{wrong}`")), "{problem}");
+        }
+    }
+
+    #[test]
+    fn two_tables_of_a_world_take_the_careful_values() {
+        let settings = Settings::parse(
+            "[worlds.a]\nsweep = true\ninterval-seconds = 900\nkeep-items = [\"stick\"]\n\
+             items-per-chunk = 5\nmobs = { cow = 3, pig = 2 }\n\
+             [worlds.b]\nsweep = false\nlimits = false\ninterval-seconds = 60\n\
+             items-per-chunk = 0\nmobs = { \"minecraft:cow\" = 9, pig = 0 }",
+        )
+        .unwrap();
+        let both = WorldSettings::combine(settings.worlds.values());
+        assert_eq!((both.sweep, both.limits), (Some(false), Some(false)));
+        assert_eq!(both.interval_seconds, Some(900));
+        assert_eq!(both.keep_items, ["stick"]);
+        assert_eq!(both.items_per_chunk, Some(0));
+        assert_eq!(both.mobs.get("minecraft:cow"), Some(&9));
+        assert_eq!(both.mobs.get("minecraft:pig"), Some(&0));
+        assert_eq!(WorldSettings::combine([]), WorldSettings::default());
     }
 }

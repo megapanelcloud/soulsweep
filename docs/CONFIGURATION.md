@@ -1,8 +1,10 @@
 # Configuration
 
 The file is `plugins/soulsweep/config.toml`. It is written on the first start and read again with
-`/soulsweep reload`. Keys that are left out take their default. A misspelled key or a value out of
-range rejects the whole file, because guessing could remove what you meant to keep.
+`/soulsweep reload`. Keys that are left out take their default. A misspelled key, a value out of
+range or an item or mob name the server does not know rejects the whole file, because guessing could
+remove what you meant to keep. Nothing is removed then until the file is fixed and reloaded; the log
+names what is wrong.
 
 `config-version` is the layout of the file; leave it at `1`.
 
@@ -16,13 +18,13 @@ range rejects the whole file, because guessing could remove what you meant to ke
 | `announce-result` | `true` | Tell the players of a world how much was removed. |
 | `min-age-seconds` | `10` | Younger items are left alone. |
 | `keep-death-drops` | `true` | Leave what a player dropped when they died. |
-| `keep-named-items` | `true` | Leave items with a custom name. |
+| `keep-named-items` | `true` | Leave items with a custom name, an item name or custom data, as the items of other plugins often have. |
 | `keep-enchanted-items` | `true` | Leave enchanted items and enchanted books. |
 | `keep-items` | see below | Item types that are never removed. |
 | `batch-size` | `200` | Entities looked at per tick and world, 1 to 5000. Used by sweeps and limit checks. |
 
-`keep-items` takes item names with or without `minecraft:`; `*` stands for any text. A list of your
-own replaces the default one:
+`keep-items` takes item names with or without `minecraft:`; `*` stands for any text. Every entry has
+to match at least one item. A list of your own replaces the default one:
 
 ```toml
 keep-items = [
@@ -46,18 +48,28 @@ Items that never despawn or cannot be picked up are always left alone.
 
 ## `[limits.mobs]`
 
-One line per mob type: how many of it one chunk may hold. Types that are not listed have no limit,
-`0` means no limit. A table of your own replaces the default one.
+One line per mob type: how many of it one chunk may hold. **No type is limited by default.** Types
+that are not listed have no limit, `0` means no limit. Every name has to be an entity type the
+server knows.
 
-| Default | Types |
-|---|---|
-| 50 | chicken, cow, mooshroom, pig, rabbit, sheep |
-| 40 | creeper, drowned, enderman, magma_cube, skeleton, slime, spider, zombie, zombified_piglin |
-| 30 | bat, glow_squid, squid |
+```toml
+[limits.mobs]
+"minecraft:cow" = 50
+"minecraft:zombie" = 40
+```
 
-Named, tamed and otherwise protected mobs count towards the limit but are never removed, so a chunk
-can hold more than the limit. `player` and `armor_stand` cannot be limited. Villagers have no limit
-by default; if you set one, villagers with a job or trading experience stay.
+> [!WARNING]
+> A limit removes every surplus mob of the type, including bred and dyed animals and what a mob farm
+> collects, without drops or experience.
+
+`config.toml` lists common types as comments. Each removal is logged with type, number and chunk:
+`limits in minecraft:overworld: removed 10 minecraft:sheep in chunk 4 2`.
+
+Protected mobs (see the README) count towards the limit but are never removed, so a chunk can hold
+more than the limit. These cannot be limited and are reported if listed: `player`, `item`,
+`armor_stand`, `item_frame`, `glow_item_frame`, `painting`, `leash_knot`, `item_display`,
+`block_display`, `text_display`, `interaction`, `marker`, `mannequin`, `trident`,
+`command_block_minecart`, `spawner_minecart`, `wither`, `ender_dragon`, `elder_guardian`, `warden`.
 
 ## `[messages]`
 
@@ -81,6 +93,10 @@ warning = "<gold>Items are swept in <red>{seconds}</red> seconds, %player_name%!
 Settings of one world, by its name (`world`, `world_nether`, `world_the_end`, the folder of another
 world) or its dimension (`minecraft:the_end`, quoted). A name that matches no loaded world is
 reported in the log.
+
+Two tables for the same world, for example by name and by dimension, are reported and combined.
+Where they differ, the value that removes less wins: `false` over `true`, the longer interval, the
+higher limit (`0` is the highest). `keep-items` and warnings add up.
 
 | Key | Meaning |
 |---|---|

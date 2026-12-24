@@ -9,8 +9,10 @@ use soulshale_plugin::nbt::Compound;
 use soulshale_plugin::prelude::*;
 use soulshale_plugin::{ErrorCode, raw};
 
+use super::ticker;
 use crate::config::Rules;
 use crate::facts;
+use crate::logic::limits::Chunk;
 use crate::logic::protect::ItemRules;
 use crate::logic::queue::Queue;
 use crate::state::{Busy, State};
@@ -21,7 +23,11 @@ pub const DEATH_DROP: &str = "death-drop";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Target {
     Items,
-    Mobs,
+    /// Mobs of one type that crowd one chunk.
+    Mobs {
+        kind: Key,
+        chunk: Chunk,
+    },
 }
 
 /// What a job removed.
@@ -45,6 +51,8 @@ pub struct Job {
     pub busy: Busy,
     /// Failures of one kind are logged once per job.
     pub errors: BTreeMap<&'static str, String>,
+    /// How many mobs of a type went in a chunk, for the log.
+    pub removed_mobs: BTreeMap<(Chunk, Key), u64>,
 }
 
 impl Job {
@@ -60,19 +68,28 @@ impl Job {
         };
         let (tally, errors) = (&mut self.tally, &mut self.errors);
         let keep_deaths = sweep.keep_death_drops;
-        let more = self.queue.step(self.batch, |target, id| {
-            let removed = match target {
-                Target::Items => remove_item(ctx, id, &rules, keep_deaths, tally),
-                Target::Mobs => remove_mob(ctx, id, tally),
-            };
-            removed.unwrap_or_else(|e| {
-                // Gone already: picked up, despawned or killed meanwhile.
-                if e.code() != ErrorCode::NotFound {
-                    errors.insert("remove", e.to_string());
-                }
-                false
-            })
-        });
+        let removed_mobs = &mut self.removed_mobs;
+        // A reload that rejected the config stops a running job too.
+        let more = !settings.unreadable
+            && self.queue.step(self.batch, |target, id| {
+                let removed = match target {
+                    Target::Items => remove_item(ctx, id, &rules, keep_deaths, tally),
+                    Target::Mobs { kind, chunk } => {
+                        remove_mob(ctx, id, kind, tally).inspect(|&gone| {
+                            if gone {
+                                *removed_mobs.entry((chunk, kind)).or_default() += 1;
+                            }
+                        })
+                    }
+                };
+                removed.unwrap_or_else(|e| {
+                    // Gone already: picked up, despawned or killed meanwhile.
+                    if e.code() != ErrorCode::NotFound {
+                        errors.insert("remove", e.to_string());
+                    }
+                    false
+                })
+            });
         if more {
             let world = self.world;
             scheduler::run_on(Owner::World(world.0), 1, move |ctx| self.run(ctx))?;
@@ -84,6 +101,13 @@ impl Job {
     fn end(self, ctx: &Ctx<'_>) -> Result<()> {
         for error in self.errors.values() {
             soulshale_plugin::warn!("some entities could not be removed: {error}");
+        }
+        for (&((x, z), kind), count) in &self.removed_mobs {
+            soulshale_plugin::info!(
+                "limits in {}: removed {count} {} in chunk {x} {z}",
+                ticker::name(self.world),
+                kind.name()?
+            );
         }
         self.state.count(self.tally.items, self.tally.mobs);
         drop(self.busy);
@@ -115,10 +139,11 @@ fn remove_item(
     Ok(true)
 }
 
-fn remove_mob(ctx: &Ctx<'_>, id: Uuid, tally: &mut Tally) -> Result<bool> {
+fn remove_mob(ctx: &Ctx<'_>, id: Uuid, kind: Key, tally: &mut Tally) -> Result<bool> {
     let entity = ctx.entity(id);
-    let mounted = entity.vehicle()?.is_some();
-    if facts::mob(&data(ctx, id)?, mounted).stays() {
+    // The saved data leaves players out of the passengers, so the server is asked.
+    let mounted = entity.vehicle()?.is_some() || !entity.passengers()?.is_empty();
+    if facts::mob(&data(ctx, id)?, &kind.name()?, mounted).stays() {
         return Ok(false);
     }
     entity.remove()?;

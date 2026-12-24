@@ -33,22 +33,29 @@ fn second(state: &Arc<State>) -> Result<()> {
     let limit_interval = settings.limits.interval_seconds;
     let due = state.with_timers(|timers| tick(timers, &worlds, limit_interval));
     for (delay, (world, sweep, limits)) in (0u64..).zip(due) {
-        let delay = delay * STAGGER;
-        match sweep {
-            Due::Warning(seconds) => {
-                let state = Arc::clone(state);
-                scheduler::run_on(Owner::World(world.0), 0, move |ctx| {
-                    notify::world(ctx, &state, world, Notice::Warning(seconds))
-                })?;
-            }
-            Due::Now => {
-                plan::sweep(state, world, delay, announce(state, true))?;
-            }
-            Due::Nothing => {}
+        // A world that cannot be started, for example while it unloads, does not stop the others.
+        if let Err(e) = start_due(state, world, delay * STAGGER, sweep, limits) {
+            soulshale_plugin::warn!("could not start in {}: {e}", name(world));
         }
-        if limits == Due::Now {
-            plan::limits(state, world, delay, report_limits(true))?;
+    }
+    Ok(())
+}
+
+fn start_due(state: &Arc<State>, world: World, delay: u64, sweep: Due, limits: Due) -> Result<()> {
+    match sweep {
+        Due::Warning(seconds) => {
+            let state = Arc::clone(state);
+            scheduler::run_on(Owner::World(world.0), 0, move |ctx| {
+                notify::world(ctx, &state, world, Notice::Warning(seconds))
+            })?;
         }
+        Due::Now => {
+            plan::sweep(state, world, delay, announce(state, true))?;
+        }
+        Due::Nothing => {}
+    }
+    if limits == Due::Now {
+        plan::limits(state, world, delay, report_limits(true))?;
     }
     Ok(())
 }

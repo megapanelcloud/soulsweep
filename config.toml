@@ -1,5 +1,6 @@
 # SoulSweep. `/soulsweep reload` reads this file again.
-# A key that is misspelled or has a wrong value stops all removing until it is fixed.
+# A misspelled key, a wrong value or an item or mob name the server does not know rejects the
+# whole file: nothing is removed until it is fixed.
 
 # The layout of this file; leave it as it is.
 config-version = 1
@@ -17,10 +18,11 @@ announce-result = true
 min-age-seconds = 10
 # Leave the items a player dropped when they died. They still despawn as in Vanilla.
 keep-death-drops = true
-# Leave items with a custom name, and enchanted items and books.
+# Leave items with a custom name, an item name or custom data (as the items of other plugins
+# have), and enchanted items and books.
 keep-named-items = true
 keep-enchanted-items = true
-# Item types that are never removed. `*` stands for any text.
+# Item types that are never removed. `*` stands for any text. Every entry has to match an item.
 keep-items = [
     "minecraft:beacon",
     "minecraft:dragon_egg",
@@ -48,28 +50,30 @@ interval-seconds = 30
 # Item stacks lying in one chunk; 0 for no limit. The items of `[sweep]` stay safe here too.
 items-per-chunk = 200
 
-# Mobs of one type in one chunk. Types that are not listed have no limit; 0 means no limit.
-# Named, tamed, leashed, ridden and saddled mobs, and others a player would miss, are never
-# removed, see the README.
+# Mobs of one type in one chunk. Off by default: remove the `#` in front of a type to limit it.
+# Types that are not listed have no limit; 0 means no limit.
+# Warning: a limit also removes bred animals and what a farm collects, without drops or
+# experience. Named, tamed, leashed, ridden and saddled mobs, mobs that carry something and
+# others a player would miss are never removed, see the README.
 [limits.mobs]
-"minecraft:chicken" = 50
-"minecraft:cow" = 50
-"minecraft:mooshroom" = 50
-"minecraft:pig" = 50
-"minecraft:rabbit" = 50
-"minecraft:sheep" = 50
-"minecraft:squid" = 30
-"minecraft:glow_squid" = 30
-"minecraft:bat" = 30
-"minecraft:creeper" = 40
-"minecraft:drowned" = 40
-"minecraft:enderman" = 40
-"minecraft:skeleton" = 40
-"minecraft:slime" = 40
-"minecraft:magma_cube" = 40
-"minecraft:spider" = 40
-"minecraft:zombie" = 40
-"minecraft:zombified_piglin" = 40
+# "minecraft:chicken" = 50
+# "minecraft:cow" = 50
+# "minecraft:mooshroom" = 50
+# "minecraft:pig" = 50
+# "minecraft:rabbit" = 50
+# "minecraft:sheep" = 50
+# "minecraft:squid" = 30
+# "minecraft:glow_squid" = 30
+# "minecraft:bat" = 30
+# "minecraft:creeper" = 40
+# "minecraft:drowned" = 40
+# "minecraft:enderman" = 40
+# "minecraft:skeleton" = 40
+# "minecraft:slime" = 40
+# "minecraft:magma_cube" = 40
+# "minecraft:spider" = 40
+# "minecraft:zombie" = 40
+# "minecraft:zombified_piglin" = 40
 
 [messages]
 # Texts of your own in MiniMessage, with placeholders of soulshale-placeholders. Empty: the
@@ -79,7 +83,8 @@ result = ""
 
 # Settings of a single world, by its name (`world`, `world_nether`) or dimension
 # (`minecraft:the_end`). Everything left out is taken from above. `sweep = false` and
-# `limits = false` leave the world alone, also for the commands.
+# `limits = false` leave the world alone, also for the commands. Two tables for the same world
+# are combined, and where they differ the value that removes less wins.
 #
 # [worlds."minecraft:the_end"]
 # sweep = false

@@ -5,7 +5,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 Clear lag for [Soulshale](https://soulshale.org) servers: removes dropped items on a timer with a
-warning in chat and limits crowded mobs, while named and tamed animals stay safe.
+warning in chat and can limit crowded mobs, while named and tamed animals stay safe.
 
 ![Dropped items, a named wolf and a named pig, and two warnings in chat](docs/images/sweep-warning.png)
 
@@ -21,7 +21,7 @@ warning in chat and limits crowded mobs, while named and tamed animals stay safe
 
 - Removes dropped items in every world on a timer and warns the players of that world first.
 - Removes at once with `/soulsweep now`.
-- Keeps mobs and item stacks in one chunk under a limit, set per type.
+- Keeps item stacks in one chunk under a limit, and the mob types you choose.
 - Spares what players would miss, without any setup.
 - Its own settings for every world.
 - Works on each world's own thread, a few entities per tick.
@@ -37,28 +37,37 @@ activation range and merging of items.
    server's `plugins/` folder.
 2. Restart the server. The settings appear in `plugins/soulsweep/config.toml`.
 
-Version 0.1.0 needs Soulshale `0.1.0-beta.37` or newer and was tested on `0.1.0-beta.37` and
-`0.1.0-beta.38` (Minecraft 26.4.1). The released package holds a library for Linux on x86_64;
+Version 0.1.1 needs Soulshale `0.1.0-beta.37` or newer and was tested on `0.1.0-beta.38`, with
+a start and command check on `0.1.0-beta.37` (Minecraft 26.4.1). The released package holds a library for Linux on
+x86_64;
 for other systems, build it from source.
+
+Updating from 0.1.0: your `config.toml` stays as it is, including its mob limits. Mob limits are
+now off in a new file; to turn yours off, delete the lines under `[limits.mobs]`.
 
 ## What is never removed
 
 **Mobs** that are any of these:
 
 - named, tamed or owned by a player, foxes that trust one, golems a player built
-- leashed, riding something or ridden
-- wearing a saddle, a chest, armour or a harness, or carrying something in an inventory of their own
+- leashed, riding something or ridden, also by a player
+- wearing a saddle, a chest, horse or wolf armour or a harness
+- carrying a block, items in an inventory or chest, or an item in a hand. The plain weapon a
+  skeleton, wither skeleton, stray, bogged, pillager, vindicator or piglin spawns with does not count
 - set never to despawn, for example because they picked up a player's items or came out of a bucket
 - villagers with a job or trading experience, zombie villagers that are being cured
 - without AI or invulnerable, as the characters of server plugins and maps often are
 
-Players and armour stands are never limited.
+Chest and hopper minecarts and chest boats with items inside stay too. Players, armour stands,
+item frames, paintings, leash knots, displays, interactions, markers, mannequins, thrown tridents,
+command block and spawner minecarts, the wither, ender dragon, elder guardian and warden are never
+limited.
 
 **Items** that are any of these:
 
 - dropped by a player who died
 - younger than 10 seconds
-- named or enchanted
+- named, with an item name or custom data (as the items of other plugins often are), or enchanted
 - of a kept type: beacon, dragon egg, elytra, enchanted golden apple, filled map, heavy core, mace,
   nether star, netherite items, totem of undying, trident, written book, bundles and shulker boxes
 - set never to despawn or never to be picked up, as decorations are
@@ -81,16 +90,18 @@ The console may run all of them.
 ## Configuration
 
 By default items are swept every 10 minutes, with warnings 60, 30, 10 and 5 to 1 seconds before,
-and the limits are checked every 30 seconds: 200 item stacks and 30 to 50 mobs of a common type per
-chunk. Every key, the settings of single worlds and the defaults are described in
+and the limits are checked every 30 seconds: 200 item stacks per chunk. **Mob limits are off**;
+`config.toml` lists examples to uncomment. Every key, the settings of single worlds and the
+defaults are described in
 [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
-> [!IMPORTANT]
-> The mob limits are on from the start and remove surplus farm animals too. Raise them, set a type
-> to `0` or turn them off with `enabled = false` under `[limits]` if your players keep large farms.
+> [!WARNING]
+> A mob limit removes every surplus mob of that type in a chunk, **including bred and dyed animals
+> and what a mob farm collects**, without drops or experience. The log names the type, the number
+> and the chunk of what was removed.
 
-A config with a misspelled key or a wrong value is rejected as a whole: after a reload the old
-settings stay, after a restart nothing is removed until it is fixed.
+A config with a misspelled key, a wrong value or an item or mob name the server does not know is
+rejected as a whole: nothing is removed until it is fixed and `/soulsweep reload` is run.
 
 ## Placeholders
 
@@ -112,7 +123,7 @@ The time placeholders stay as written when no timed sweep is running for them.
 ## Performance
 
 Measured with `/soulshale lag` on a test server in the flat overworld, with 5,000 item stacks and
-2,000 cows, chickens and zombies, and limits of 10 per type and chunk:
+2,000 cows, chickens and zombies, and limits of 10 per type and chunk (version 0.1.0):
 
 | | Time per tick | TPS |
 |---|---|---|
