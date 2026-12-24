@@ -11,8 +11,7 @@ countdown and can limit crowded mobs and items, while named and tamed animals st
 
 ![The same place afterwards: the items are gone, both animals are still there](docs/images/sweep-done.png)
 
-*Before and after a sweep on a test server, seen with the free
-[Minecraft web client](https://github.com/zardoy/minecraft-web-client), not with Mojang's client.*
+*Before and after a sweep on a test server.*
 
 > [!TIP]
 > **Need a Minecraft server?** Host your Soulshale server at [MegaPanel](https://megapanel.cloud/): free Soulshale package, plugins, console and backups in one panel.
