@@ -1,5 +1,6 @@
 //! SoulSweep: removes dropped items on a timer and limits crowded mobs.
 //!
+//! * [`tools`] offers the same to AI agents,
 //! * [`logic`] holds the rules without server calls, [`config`] the settings and [`facts`]
 //!   reads entity data for the rules;
 //! * [`sweep`] counts down, removes and tells players, [`events`] marks death drops,
@@ -19,6 +20,7 @@ mod placeholders;
 mod state;
 mod storage;
 mod sweep;
+mod tools;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -43,6 +45,7 @@ impl ConcurrentPlugin for SoulSweep {
         let settings = storage::read_config().unwrap_or_else(|problem| rejected(&problem));
         events::register(load)?;
         commands::register(load)?;
+        tools::register(load)?;
         let state = Arc::new(State::new(settings)?);
         Ok(SoulSweep { state })
     }

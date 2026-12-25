@@ -13,7 +13,7 @@ use super::{bars, plan};
 use crate::config::Rules;
 use crate::logic::timer::Countdown;
 use crate::logic::warning::{self, Show};
-use crate::state::{State, Timers, rules_of};
+use crate::state::{State, Timers, Work, rules_of};
 
 const SECOND: u64 = 20;
 /// Ticks between the starts of two worlds' work.
@@ -59,11 +59,16 @@ fn start_due(state: &Arc<State>, step: &Step, delay: u64, show: Show) -> Result<
             warn(ctx, &state, world, show)
         })?;
     }
-    if step.sweep {
-        plan::sweep(state, world, delay, announce(state, true, None))?;
+    // A world that is still being worked on is left to that.
+    if step.sweep
+        && let Some(busy) = state.claim(world, Work::Sweep)
+    {
+        plan::sweep(state, busy, delay, announce(state, true, None))?;
     }
-    if step.limits {
-        plan::limits(state, world, delay, report_limits(true))?;
+    if step.limits
+        && let Some(busy) = state.claim(world, Work::Limits)
+    {
+        plan::limits(state, busy, delay, report_limits(true))?;
     }
     Ok(())
 }

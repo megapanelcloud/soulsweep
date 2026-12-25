@@ -3,6 +3,23 @@
 All notable changes to this project are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.0] - 2026-12-26
+
+### Added
+
+- Functions for AI agents with [SoulMCP](https://github.com/hthoene/SoulMCP): `status`, `sweep`,
+  `limits` and `reload`. The three that remove or may change what is removed are marked `danger`.
+
+### Changed
+
+- Needs Soulshale `0.1.0-beta.39` or newer.
+- The Linux package runs with glibc 2.28 or newer.
+
+### Fixed
+
+- Values of other plugins' placeholders in your own `[messages]` texts are shown as plain text:
+  a player's nickname can no longer add clickable parts or colours to them.
+
 ## [0.2.0] - 2026-12-24
 
 ### Changed

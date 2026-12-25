@@ -18,8 +18,7 @@ pub fn status(plugin: &SoulSweep, inv: &Invocation<'_>) -> Result<i32> {
     answer(state, asker, "soulsweep.status.header", &[], Tone::Normal);
     for world in World::all()? {
         let rules = rules_of(&settings, world);
-        let left = state.with_timers(|timers| timers.get(&world).map(|t| t.sweep.remaining()));
-        match left.filter(|_| rules.sweep) {
+        match state.next_sweep(world, &rules) {
             Some(left) => {
                 let args = [label(world), Arg::Value(clock(left))];
                 detail(state, asker, "soulsweep.status.next", &args);

@@ -9,9 +9,9 @@ use super::{answer, asker, label};
 use crate::SoulSweep;
 use crate::logic::text::Arg;
 use crate::messages::Tone;
-use crate::state::{State, rules_of};
+use crate::state::{State, Work, rules_of};
 use crate::sweep::job::Finish;
-use crate::sweep::{plan, ticker};
+use crate::sweep::{manual, ticker};
 
 /// Sweeps every world, also without a timer, and starts the countdowns over. A world whose own
 /// table says `sweep = false` is left alone.
@@ -30,18 +30,12 @@ pub fn sweep(plugin: &SoulSweep, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i3
             continue;
         }
         open = true;
-        let interval = rules.interval;
-        state.with_timers(|timers| {
-            if let Some(timer) = timers.get_mut(&world) {
-                timer.sweep.restart(interval);
-            }
-        });
-        // The countdown's bars are over.
-        drop(state.take_bars(world));
-        // The asker reads the answer and needs no announcement on top.
-        let announce = ticker::announce(state, false, asker);
+        let Some(busy) = state.claim(world, Work::Sweep) else {
+            answer(state, asker, "soulsweep.busy", &[label(world)], Tone::Error);
+            continue;
+        };
         let shared = Arc::clone(state);
-        let finish: Finish = Box::new(move |ctx, world, tally| {
+        let finish: Finish = Box::new(move |_, world, tally| {
             if tally.stacks == 0 {
                 let args = [label(world)];
                 answer(&shared, asker, "soulsweep.now.none", &args, Tone::Normal);
@@ -53,14 +47,11 @@ pub fn sweep(plugin: &SoulSweep, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i3
                 ];
                 answer(&shared, asker, "soulsweep.now.done", &args, Tone::Normal);
             }
-            announce(ctx, world, tally)
+            Ok(())
         });
-        report_start(
-            state,
-            asker,
-            world,
-            plan::sweep(state, world, delay, finish),
-        );
+        // The asker reads the answer and needs no announcement on top.
+        let started = manual::sweep(state, busy, rules.interval, delay, asker, false, finish);
+        report_start(world, started);
     }
     if !open {
         answer(state, asker, "soulsweep.now.no_world", &[], Tone::Error);
@@ -78,19 +69,19 @@ pub fn limits(plugin: &SoulSweep, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i
     }
     let worlds: Vec<World> = World::all()?
         .into_iter()
-        .filter(|&world| {
-            let rules = rules_of(&settings, world);
-            rules.may_limit && (rules.items_per_chunk > 0 || !rules.mobs.is_empty())
-        })
+        .filter(|&world| rules_of(&settings, world).has_limits())
         .collect();
     if worlds.is_empty() {
         answer(state, asker, "soulsweep.limits.unset", &[], Tone::Error);
         return Ok(0);
     }
     for (delay, world) in (0u64..).zip(worlds) {
-        let report = ticker::report_limits(false);
+        let Some(busy) = state.claim(world, Work::Limits) else {
+            answer(state, asker, "soulsweep.busy", &[label(world)], Tone::Error);
+            continue;
+        };
         let shared = Arc::clone(state);
-        let finish: Finish = Box::new(move |ctx, world, tally| {
+        let finish: Finish = Box::new(move |_, world, tally| {
             if tally.mobs == 0 && tally.items == 0 {
                 let args = [label(world)];
                 answer(&shared, asker, "soulsweep.limits.none", &args, Tone::Normal);
@@ -102,14 +93,9 @@ pub fn limits(plugin: &SoulSweep, _: &Ctx<'_>, inv: &Invocation<'_>) -> Result<i
                 ];
                 answer(&shared, asker, "soulsweep.limits.done", &args, Tone::Normal);
             }
-            report(ctx, world, tally)
+            Ok(())
         });
-        report_start(
-            state,
-            asker,
-            world,
-            plan::limits(state, world, delay, finish),
-        );
+        report_start(world, manual::limits(state, busy, delay, false, finish));
     }
     Ok(1)
 }
@@ -119,10 +105,8 @@ fn unreadable(state: &State, asker: Option<Uuid>) {
 }
 
 /// A world that cannot be started, for example while it unloads, does not stop the others.
-fn report_start(state: &State, asker: Option<Uuid>, world: World, started: Result<bool>) {
-    match started {
-        Ok(true) => {}
-        Ok(false) => answer(state, asker, "soulsweep.busy", &[label(world)], Tone::Error),
-        Err(e) => soulshale_plugin::warn!("could not start in {}: {e}", ticker::name(world)),
+fn report_start(world: World, started: Result<()>) {
+    if let Err(e) = started {
+        soulshale_plugin::warn!("could not start in {}: {e}", ticker::name(world));
     }
 }

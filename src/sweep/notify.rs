@@ -79,6 +79,19 @@ impl Message {
     }
 }
 
+/// Placeholders of other plugins filled in, each value as plain text.
+fn shown(player: Uuid, markup: String) -> String {
+    if !markup.contains('%') {
+        return markup;
+    }
+    // Without soulshale-placeholders the placeholders stay as they are written.
+    text::foreign(&markup, |written| {
+        services::resolve_placeholders(Some(player), written)
+            .ok()
+            .filter(|value| value != written)
+    })
+}
+
 /// The config's own text if it has one, else the translated one.
 pub fn compose(state: &State, player: Uuid, notice: Notice) -> Message {
     let settings = state.settings();
@@ -98,7 +111,5 @@ pub fn compose(state: &State, player: Uuid, notice: Notice) -> Message {
         return Message::Translated(Box::new(line));
     }
     let filled = text::fill(own, &[(name, value)]);
-    // Without soulshale-placeholders the placeholders stay as they are written.
-    let resolved = services::resolve_placeholders(Some(player), &filled).unwrap_or(filled);
-    Message::Own(Text::mini(&resolved))
+    Message::Own(Text::mini(&shown(player, filled)))
 }

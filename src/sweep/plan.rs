@@ -11,59 +11,49 @@ use super::job::{Finish, Job, Tally, Target};
 use crate::config::Rules;
 use crate::logic::limits::{self, Chunk};
 use crate::logic::queue::{Group, Queue};
-use crate::state::{State, Work, rules_of};
+use crate::state::{Busy, State, rules_of};
 
-/// Removes the dropped items of a world, after `delay` ticks. `false` when a sweep of the world
-/// is running already.
-pub fn sweep(state: &Arc<State>, world: World, delay: u64, finish: Finish) -> Result<bool> {
-    start(
-        state,
-        world,
-        Work::Sweep,
-        delay,
-        finish,
-        move |ctx, state, _| {
-            let members: Vec<Uuid> = entities(ctx, world, state.item_kind)?
-                .iter()
-                .map(|e| e.uuid)
-                .collect();
-            Ok(vec![Group {
-                kind: Target::Items,
-                members,
-                quota: usize::MAX,
-            }])
-        },
-    )
+/// Removes the dropped items of the claimed world, after `delay` ticks.
+pub fn sweep(state: &Arc<State>, busy: Busy, delay: u64, finish: Finish) -> Result<()> {
+    start(state, busy, delay, finish, move |ctx, state, world, _| {
+        let members: Vec<Uuid> = entities(ctx, world, state.item_kind)?
+            .iter()
+            .map(|e| e.uuid)
+            .collect();
+        Ok(vec![Group {
+            kind: Target::Items,
+            members,
+            quota: usize::MAX,
+        }])
+    })
 }
 
-/// Removes what is too many in the crowded chunks of a world.
-pub fn limits(state: &Arc<State>, world: World, delay: u64, finish: Finish) -> Result<bool> {
+/// Removes what is too many in the crowded chunks of the claimed world.
+pub fn limits(state: &Arc<State>, busy: Busy, delay: u64, finish: Finish) -> Result<()> {
     start(
         state,
-        world,
-        Work::Limits,
+        busy,
         delay,
         finish,
-        move |ctx, state, rules| crowded(ctx, world, state.item_kind, rules),
+        move |ctx, state, world, rules| crowded(ctx, world, state.item_kind, rules),
     )
 }
 
 fn start(
     state: &Arc<State>,
-    world: World,
-    work: Work,
+    busy: Busy,
     delay: u64,
     finish: Finish,
-    find: impl FnOnce(&Ctx<'_>, &State, &Rules) -> Result<Vec<Group<Target, Uuid>>> + Send + 'static,
-) -> Result<bool> {
-    let Some(busy) = state.claim(world, work) else {
-        return Ok(false);
-    };
+    find: impl FnOnce(&Ctx<'_>, &State, World, &Rules) -> Result<Vec<Group<Target, Uuid>>>
+    + Send
+    + 'static,
+) -> Result<()> {
+    let world = busy.world();
     let state = Arc::clone(state);
     scheduler::run_on(Owner::World(world.0), delay, move |ctx| {
         let settings = state.settings();
         let rules = rules_of(&settings, world);
-        let queue = Queue::new(find(ctx, &state, &rules)?);
+        let queue = Queue::new(find(ctx, &state, world, &rules)?);
         let job = Job {
             batch: settings.sweep.batch_size,
             state,
@@ -78,7 +68,7 @@ fn start(
         };
         job.run(ctx)
     })?;
-    Ok(true)
+    Ok(())
 }
 
 fn crowded(

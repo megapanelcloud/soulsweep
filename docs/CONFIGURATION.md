@@ -153,3 +153,39 @@ warning-seconds = [30, 5]
 keep-items = ["minecraft:blaze_rod"]
 mobs = { "minecraft:zombified_piglin" = 80, "minecraft:enderman" = 0 }
 ```
+
+## Functions for AI agents
+
+SoulSweep offers functions as `soulsweep:tools` (version 1.2 of
+[SoulKit's agreement](https://github.com/hthoene/SoulKit/blob/main/docs/tools.md)).
+[SoulMCP](https://github.com/hthoene/SoulMCP) passes them to AI agents under names such as
+`soulsweep_sweep`. SoulSweep does not need it: without a reader nothing happens.
+
+| Function | Takes | Answers |
+|---|---|---|
+| `status` | `from`, `limit` | `worlds` (`world`, `next_sweep_seconds`, `sweep`, `limits`), `total`, `config`, `removed_items`, `removed_mobs`, `last_sweep_items` |
+| `sweep` | `world` | `world`, `items`, `stacks` |
+| `limits` | `world` | `world`, `mobs`, `items`, `stacks` |
+| `reload` | nothing | `loaded`, and `problem` if the file is rejected |
+
+- **Rights.** Give a SoulMCP key the functions it may use, for example
+  `/soulmcp key allow helper soulsweep.status`; a `full` key has all of them.
+- **Restricted.** No function is open: a WebAssembly plugin needs the server owner's approval to
+  call one.
+- In `status`, `sweep` says whether a sweep can remove anything in that world (also without a
+  timer) and `limits` whether a limit is set there. `next_sweep_seconds` is empty without a timer.
+  `total` is the number of worlds; an answer holds at most 100 of them.
+- `sweep` and `limits` keep everything the commands keep. The players of the world hear how many
+  items a sweep removed, unless `announce-result` is off. The numbers in the answer are what was
+  removed.
+- A call is refused and has removed nothing for an unknown world (`not-found`), a world the config
+  leaves alone or without a limit (`off`), a world being worked on (`busy`), a rejected config
+  (`failed`) and a world that is not ticking (`paused`), as on an empty server that is paused.
+- An answer has to come within 30 seconds. If a very large sweep takes longer, it still finishes:
+  look at `status` instead of calling again.
+- `reload` with a rejected file is not a refusal: all removing has stopped then, as with the
+  command.
+- A call that asks for a preview, or with `_by.player`, `_by.area` or `_by.blocks`, is refused
+  (`no-preview`, `not-heeded`): no function here can keep to them.
+- **Log.** Every use of `sweep`, `limits` and `reload` gets a line in the server log with the
+  calling plugin and the agent's name, and what was removed.

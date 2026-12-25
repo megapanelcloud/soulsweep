@@ -10,6 +10,7 @@ use soulshale_plugin::{Key, Result, World, registry_entries};
 use crate::config::{Rules, Settings, WorldSettings};
 use crate::logic::timer::Countdown;
 use crate::logic::worlds::bukkit_dimension;
+use crate::storage;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Work {
@@ -51,6 +52,12 @@ pub struct Busy {
     what: (World, Work),
 }
 
+impl Busy {
+    pub fn world(&self) -> World {
+        self.what.0
+    }
+}
+
 impl Drop for Busy {
     fn drop(&mut self) {
         lock(&self.state.busy).remove(&self.what);
@@ -83,6 +90,31 @@ impl State {
             .settings
             .write()
             .unwrap_or_else(PoisonError::into_inner) = Arc::new(settings);
+    }
+
+    /// Reads `config.toml` again; a file with a problem stops all removing. Reads a file, so
+    /// call it off the game.
+    pub fn reload(&self) -> std::result::Result<(), String> {
+        match storage::read_config().and_then(|s| check_names(&s).map(|()| s)) {
+            Ok(settings) => {
+                crate::warn_about(&settings);
+                self.set_settings(settings);
+                Ok(())
+            }
+            Err(problem) => {
+                soulshale_plugin::warn!(
+                    "config.toml is rejected, nothing is removed until it is fixed: {problem}"
+                );
+                self.set_settings(Settings::disabled());
+                Err(problem)
+            }
+        }
+    }
+
+    /// Seconds to the next timed sweep of a world; `None` without one.
+    pub fn next_sweep(&self, world: World, rules: &Rules) -> Option<u64> {
+        let left = self.with_timers(|timers| timers.get(&world).map(|t| t.sweep.remaining()));
+        left.filter(|_| rules.sweep)
     }
 
     /// Runs `f` on the countdowns. Make no call into the server inside it.

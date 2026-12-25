@@ -118,6 +118,13 @@ pub struct Rules {
     pub mobs: BTreeMap<String, usize>,
 }
 
+impl Rules {
+    /// Whether a limit check would look for anything here.
+    pub fn has_limits(&self) -> bool {
+        self.may_limit && (self.items_per_chunk > 0 || !self.mobs.is_empty())
+    }
+}
+
 impl Default for Sweep {
     fn default() -> Sweep {
         let keep = [

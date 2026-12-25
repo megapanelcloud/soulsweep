@@ -62,6 +62,51 @@ pub fn fill(template: &str, values: &[(&str, u64)]) -> String {
         })
 }
 
+/// Makes text of another plugin harmless inside `MiniMessage`.
+fn escape(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('<', "\\<")
+}
+
+/// The longest value another plugin's placeholder puts into a text, in characters.
+const MAX_FOREIGN: usize = 256;
+
+/// Replaces the placeholders `%<namespace>_<params>%` of other plugins one by one. `resolve`
+/// gets each as written and answers `None` for one nobody knows, which stays. A value is shown
+/// as written: it never becomes a tag, however a player words it.
+pub fn foreign(markup: &str, resolve: impl Fn(&str) -> Option<String>) -> String {
+    let mut out = String::with_capacity(markup.len());
+    let mut rest = markup;
+    while let Some((before, after)) = rest.split_once('%') {
+        out.push_str(before);
+        // A percent sign that opens no placeholder, as in `50% <gray>of %a_b%`.
+        let token = after.split_once('%').filter(|(token, _)| {
+            let namespace = token
+                .split_once('_')
+                .map_or(*token, |(namespace, _)| namespace);
+            !namespace.is_empty()
+                && namespace
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"-.".contains(&b))
+        });
+        let Some((token, tail)) = token else {
+            out.push('%');
+            rest = after;
+            continue;
+        };
+        let written = format!("%{token}%");
+        match resolve(&written) {
+            Some(value) => {
+                let cut: String = value.chars().take(MAX_FOREIGN).collect();
+                out.push_str(&escape(&cut));
+            }
+            None => out.push_str(&written),
+        }
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
+}
+
 /// The `%s` of a translation filled in order, as the client would.
 pub fn fill_in_order(pattern: &str, args: &[String]) -> String {
     let mut args = args.iter();
@@ -112,6 +157,29 @@ mod tests {
         assert_eq!(
             summary("TOML parse error at line 2\n  |\n2 | x\n  |   ^\nexpected `=`\n"),
             "TOML parse error at line 2: expected `=`"
+        );
+    }
+
+    #[test]
+    fn a_value_of_another_plugin_never_becomes_a_tag() {
+        let resolve = |written: &str| match written {
+            "%x_nick%" => Some("<click:run_command:'/op me'>Alex\\".to_owned()),
+            "%x_long%" => Some("a".repeat(1000)),
+            "%server%" | "%math_1 + 2%" => Some("3".to_owned()),
+            _ => None,
+        };
+        assert_eq!(
+            foreign("<gold>%x_nick%</gold>", resolve),
+            "<gold>\\<click:run_command:'/op me'>Alex\\\\</gold>"
+        );
+        assert_eq!(foreign("%x_long%", resolve).len(), MAX_FOREIGN);
+        assert_eq!(
+            foreign("%server% %math_1 + 2% %y_none% %", resolve),
+            "3 3 %y_none% %"
+        );
+        assert_eq!(
+            foreign("50% <red>off</red>%server%", resolve),
+            "50% <red>off</red>3"
         );
     }
 

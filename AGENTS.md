@@ -9,12 +9,13 @@ with examples.
 ## This plugin
 
 - Kind: native (Rust)
-- Oldest Soulshale release supported: `v0.1.0-beta.37+mc26.4.1` (the SDK is pinned to it in
+- Oldest Soulshale release supported: `v0.1.0-beta.39+mc26.4.1` (the SDK is pinned to it in
   `Cargo.toml`)
 - Build: `cargo build --release`; `scripts/package.sh` writes the `.soul` package
 - Test: `cargo test` for the logic; on a local server with
   [soulshale-bots](https://github.com/hthoene/soulshale-bots), with soulshale-placeholders
-  installed, players in two worlds and `/soulshale lag` before and after a sweep
+  installed, players in two worlds and `/soulshale lag` before and after a sweep; the functions
+  for AI agents with SoulMCP installed, also on an empty server that is paused
 - Licences: after every change of `Cargo.lock` or `rust-toolchain.toml` run
   `scripts/third-party-licenses.py` (Python 3) and commit `THIRD_PARTY_LICENSES`;
   `scripts/package.sh` packs it.
@@ -32,6 +33,7 @@ with examples.
 | `src/commands/`, `src/events/` | `/soulsweep` and what the plugin listens to |
 | `src/storage.rs` | The only module that reads files |
 | `src/placeholders.rs` | The placeholder API |
+| `src/tools.rs`, `src/tools/` | The functions for AI agents (`soulsweep:tools`); what each one is stands in `src/logic/tools.rs` |
 
 A new feature gets a file of its own.
 

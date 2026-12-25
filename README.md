@@ -28,6 +28,7 @@ countdown and can limit crowded mobs and items, while named and tamed animals st
 - Works on each world's own thread, a few entities per tick.
 - Texts in English and German, or your own with placeholders.
 - A clickable help with `/soulsweep`.
+- **Functions for AI agents** with [SoulMCP](https://github.com/hthoene/SoulMCP).
 
 SoulSweep leaves to Soulshale what it already does: finding the cause of lag (`/soulshale lag`),
 activation range and merging of items.
@@ -39,7 +40,7 @@ activation range and merging of items.
    server's `plugins/` folder.
 2. Restart the server. The settings appear in `plugins/soulsweep/config.toml`.
 
-Version 0.2.0 needs Soulshale `0.1.0-beta.37` or newer and was tested on `0.1.0-beta.38`
+Version 0.3.0 needs Soulshale `0.1.0-beta.39` or newer and was tested on `0.1.0-beta.39`
 (Minecraft 26.4.1). The released package holds a library for Linux on x86_64; for other systems,
 build it from source.
 
@@ -125,6 +126,21 @@ defaults are described in
 
 A config with a misspelled key, a wrong value or an item or mob name the server does not know is
 rejected as a whole: nothing is removed until it is fixed and `/soulsweep reload` is run.
+
+## AI agents
+
+With [SoulMCP](https://github.com/hthoene/SoulMCP) installed, an AI agent can use these
+functions of SoulSweep, within the rights its key has. Without it nothing changes.
+
+| Function | Does | Class |
+|---|---|---|
+| `status` | When each world is swept next, whether anything can be removed there, and what was removed | read |
+| `sweep` | Removes the dropped items of one world, as `/soulsweep now` does there | danger |
+| `limits` | Applies the limits per chunk to one world, as `/soulsweep limits` does there | danger |
+| `reload` | Reads `config.toml` again, as `/soulsweep reload` | danger |
+
+By default SoulMCP asks a person before a `danger` function runs.
+[Rights, answers and the log](docs/CONFIGURATION.md#functions-for-ai-agents).
 
 ## Placeholders
 
